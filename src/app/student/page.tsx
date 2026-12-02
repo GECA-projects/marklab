@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   FileCheck2,
   GraduationCap,
   Hash,
@@ -11,13 +12,35 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { IconBadge } from "@/components/ui/icon-badge";
 import { requireServerRole } from "@/lib/auth/session";
+import { loadStudentScopedEnrollments } from "@/lib/data/academic-store";
 
 async function StudentWorkspaceContent() {
   const session = await requireServerRole(["student"]);
   const studentMemberships = session.memberships.filter((m) =>
     m.roles.includes("student"),
   );
-  const primary = studentMemberships[0];
+  const enrollments = await loadStudentScopedEnrollments(session.uid);
+
+  const primaryEnrollment = enrollments[0];
+  const primaryMembership = studentMemberships[0];
+
+  const classDisplay =
+    primaryEnrollment?.academicClass.name ??
+    primaryMembership?.classLabel ??
+    "Unassigned";
+  const semesterDisplay =
+    primaryEnrollment?.academicClass.semesterLabel ??
+    primaryMembership?.semesterLabel ??
+    "Pending enrollment";
+  const batchDisplay =
+    primaryEnrollment?.batch.name ??
+    primaryMembership?.batchLabel ??
+    "Pending";
+  const rollDisplay =
+    primaryEnrollment?.enrollment.rollNo ??
+    primaryMembership?.rollNo ??
+    "—";
+  const offerings = primaryEnrollment?.offerings ?? [];
 
   return (
     <AppShell session={session} activePortal="student">
@@ -29,11 +52,11 @@ async function StudentWorkspaceContent() {
               Student Workspace
             </h1>
             <p className="mt-0.5 text-sm text-[#6b7280]">
-              Your verified class, batch deadlines, and practical journal index.
+              Your verified class, batch deadlines, and enrolled subjects.
             </p>
           </div>
           <span className="inline-flex items-center rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
-            {primary?.classLabel ?? "GECA IT"}
+            {classDisplay}
           </span>
         </div>
 
@@ -60,11 +83,9 @@ async function StudentWorkspaceContent() {
             </div>
             <div className="mt-5">
               <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
-                {primary?.classLabel ?? "Unassigned"}
+                {classDisplay}
               </p>
-              <p className="mt-1 text-xs text-[#6b7280]">
-                {primary?.semesterLabel ?? "Semester configured in Phase 2"}
-              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">{semesterDisplay}</p>
             </div>
           </div>
 
@@ -89,10 +110,12 @@ async function StudentWorkspaceContent() {
             </div>
             <div className="mt-5">
               <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
-                {primary?.batchLabel ?? "Pending"}
+                {batchDisplay}
               </p>
               <p className="mt-1 text-xs text-[#6b7280]">
-                {primary?.departmentName ?? "Information Technology"}
+                {primaryEnrollment?.department.name ??
+                  primaryMembership?.departmentName ??
+                  "Information Technology"}
               </p>
             </div>
           </div>
@@ -118,35 +141,85 @@ async function StudentWorkspaceContent() {
             </div>
             <div className="mt-5">
               <p className="font-mono text-xl font-medium tracking-[-0.02em] text-[#111318]">
-                {primary?.rollNo ?? "—"}
+                {rollDisplay}
               </p>
-              <p className="mt-1 text-xs text-[#6b7280]">
-                {session.email}
-              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">{session.email}</p>
             </div>
           </div>
         </div>
 
-        {/* Lower Bento Card */}
-        <div className="bento-card p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <FileCheck2 className="h-4 w-4 text-[#16b33e]" />
-              <div>
-                <h2 className="text-base font-medium text-[#111318]">
-                  Assigned Work &amp; Practical Index
-                </h2>
-                <p className="text-xs text-[#6b7280]">
-                  PDF-only submissions and digital practical index tracking arrive in Phases 3–4
-                </p>
+        {/* Enrolled Subjects & Phase 3 Notice */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="bento-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <BookOpen className="h-4 w-4 text-[#146ef5]" />
+                <div>
+                  <h2 className="text-base font-medium text-[#111318]">
+                    Enrolled Subjects
+                  </h2>
+                  <p className="text-xs text-[#6b7280]">
+                    Offerings active for {classDisplay}
+                  </p>
+                </div>
               </div>
+              <Badge variant="indigo">{offerings.length} Subjects</Badge>
             </div>
-            <Badge variant="success">Active Enrollment</Badge>
+
+            {offerings.length === 0 ? (
+              <EmptyState
+                title="No subject offerings enrolled yet"
+                description="Once your class offerings are configured in Admin, your subjects will appear here."
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {offerings.map(({ offering, subject }) => (
+                  <div
+                    key={offering.id}
+                    className="flex items-center justify-between rounded-[16px] bg-[#f7f8fa] px-4 py-3 ring-1 ring-black/[0.04]"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-[#111318]">
+                        {subject.name}
+                      </p>
+                      <p className="font-mono text-xs text-[#6b7280]">
+                        {subject.code} · {subject.shortName}
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {subject.hasTheory ? (
+                        <Badge variant="indigo">Theory</Badge>
+                      ) : null}
+                      {subject.hasPractical ? (
+                        <Badge variant="success">Practical</Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <EmptyState
-            title="No assignments or practicals published yet"
-            description="Once faculty publish theory assignments and batch practicals in Phase 3, they will appear here with your batch deadlines."
-          />
+
+          <div className="bento-card p-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <FileCheck2 className="h-4 w-4 text-[#16b33e]" />
+                <div>
+                  <h2 className="text-base font-medium text-[#111318]">
+                    Assigned Work &amp; Practical Index
+                  </h2>
+                  <p className="text-xs text-[#6b7280]">
+                    PDF submissions and practical index tracking arrive in Phases 3–4
+                  </p>
+                </div>
+              </div>
+              <Badge variant="success">Active</Badge>
+            </div>
+            <EmptyState
+              title="No assignments or practicals published yet"
+              description="Once faculty publish theory assignments and batch practicals in Phase 3, they will appear here with your batch deadlines."
+            />
+          </div>
         </div>
       </div>
     </AppShell>

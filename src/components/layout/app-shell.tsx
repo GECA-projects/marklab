@@ -6,11 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpenCheck,
   Building2,
+  GitBranch,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
 import { signOut } from "firebase/auth";
@@ -19,10 +22,18 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { AuthSession, PrimaryPortalRole } from "@/types/domain";
 
+type NavIconType =
+  | "admin"
+  | "structure"
+  | "users"
+  | "allocations"
+  | "teacher"
+  | "student";
+
 interface NavItem {
   href: string;
   label: string;
-  icon: "admin" | "teacher" | "student";
+  icon: NavIconType;
   dotColor: string;
 }
 
@@ -33,10 +44,21 @@ function getInitials(name: string): string {
   return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
 }
 
-function NavIcon({ icon }: { icon: NavItem["icon"] }) {
-  if (icon === "teacher") return <BookOpenCheck className="h-4 w-4" />;
-  if (icon === "student") return <GraduationCap className="h-4 w-4" />;
-  return <LayoutDashboard className="h-4 w-4" />;
+function NavIcon({ icon }: { icon: NavIconType }) {
+  switch (icon) {
+    case "structure":
+      return <Layers className="h-4 w-4" />;
+    case "users":
+      return <Users className="h-4 w-4" />;
+    case "allocations":
+      return <GitBranch className="h-4 w-4" />;
+    case "teacher":
+      return <BookOpenCheck className="h-4 w-4" />;
+    case "student":
+      return <GraduationCap className="h-4 w-4" />;
+    default:
+      return <LayoutDashboard className="h-4 w-4" />;
+  }
 }
 
 export function AppShell({
@@ -55,12 +77,32 @@ export function AppShell({
 
   const navItems: NavItem[] = [];
   if (activePortal === "admin") {
-    navItems.push({
-      href: "/admin",
-      label: "Admin Overview",
-      icon: "admin",
-      dotColor: "#16b33e",
-    });
+    navItems.push(
+      {
+        href: "/admin",
+        label: "Overview",
+        icon: "admin",
+        dotColor: "#16b33e",
+      },
+      {
+        href: "/admin/structure",
+        label: "Academic Setup",
+        icon: "structure",
+        dotColor: "#146ef5",
+      },
+      {
+        href: "/admin/users",
+        label: "Users & Roster",
+        icon: "users",
+        dotColor: "#f62a7c",
+      },
+      {
+        href: "/admin/allocations",
+        label: "Allocations",
+        icon: "allocations",
+        dotColor: "#16b33e",
+      },
+    );
   } else if (activePortal === "teacher") {
     navItems.push({
       href: "/teacher",
@@ -81,14 +123,14 @@ export function AppShell({
     href: string;
     label: string;
     active: boolean;
-    icon: NavItem["icon"];
+    icon: NavIconType;
     dotColor: string;
   }> = [];
 
   if (session.roles.includes("admin")) {
     portalTabs.push({
       href: "/admin",
-      label: "Admin Overview",
+      label: "Admin",
       active: pathname.startsWith("/admin"),
       icon: "admin",
       dotColor: "#16b33e",
@@ -206,7 +248,7 @@ export function AppShell({
           </nav>
         </div>
 
-        {/* Role Portal Switcher (only shown if user holds multiple roles) */}
+        {/* Role Portal Switcher */}
         {portalTabs.length > 1 ? (
           <div>
             <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-[#9ca3af]">
@@ -318,25 +360,32 @@ export function AppShell({
                 <Menu className="h-4 w-4" />
               </Button>
 
-              {/* Top Pill Tabs */}
               <nav
                 aria-label="Top workspace navigation"
                 className="hidden items-center gap-1.5 sm:flex"
               >
-                {portalTabs.map((tab) => (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    className={cn(
-                      "rounded-full px-4 py-2 text-xs font-medium transition-all",
-                      tab.active
-                        ? "bg-[#1a1b1e] text-white shadow-xs"
-                        : "bg-white text-[#4b5563] ring-1 ring-black/[0.05] hover:bg-[#f0f1f5] hover:text-[#111318]",
-                    )}
-                  >
-                    {tab.label}
-                  </Link>
-                ))}
+                {(activePortal === "admin" ? navItems : portalTabs).map(
+                  (item) => {
+                    const isActive =
+                      activePortal === "admin"
+                        ? pathname === item.href
+                        : pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={cn(
+                          "rounded-full px-4 py-2 text-xs font-medium transition-all",
+                          isActive
+                            ? "bg-[#1a1b1e] text-white shadow-xs"
+                            : "bg-white text-[#4b5563] ring-1 ring-black/[0.05] hover:bg-[#f0f1f5] hover:text-[#111318]",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  },
+                )}
               </nav>
             </div>
 

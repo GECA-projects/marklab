@@ -31,7 +31,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Tenants and departments: readable by active authenticated users; server-only writes.
+    // Academic structure catalog: readable by active authenticated users; server-only writes.
     match /tenants/{tenantId} {
       allow read: if isActiveUser();
       allow write: if false;
@@ -39,6 +39,52 @@ service cloud.firestore {
 
     match /departments/{departmentId} {
       allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /programs/{programId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /academicSessions/{sessionId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /classes/{classId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /batches/{batchId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /subjectOfferings/{offeringId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    // Teaching allocations: teacher reads own allocations or super-admin reads all; writes server-only.
+    match /teachingAllocations/{allocationId} {
+      allow read: if isActiveUser() && (
+        resource.data.teacherId == request.auth.uid || isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Student enrollments: student reads own enrollment or super-admin reads all; writes server-only.
+    match /studentEnrollments/{enrollmentId} {
+      allow read: if isActiveUser() && (
+        resource.data.studentId == request.auth.uid || isSuperAdmin()
+      );
       allow write: if false;
     }
 

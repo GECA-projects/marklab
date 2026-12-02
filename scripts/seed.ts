@@ -2,9 +2,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { getAdminAuth, getAdminDb } from "../src/lib/firebase/admin";
 import type {
+  AcademicClass,
+  AcademicSession,
+  Batch,
   Department,
   Membership,
   MembershipRole,
+  Program,
+  StudentEnrollment,
+  Subject,
+  SubjectOffering,
+  TeachingAllocation,
   Tenant,
   UserProfile,
 } from "../src/types/domain";
@@ -21,7 +29,7 @@ interface SeedAccount {
   email: string;
   displayName: string;
   isSuperAdmin: boolean;
-  membership?: {
+  membership: {
     id: string;
     tenantId: string;
     departmentId: string;
@@ -159,6 +167,7 @@ async function seed() {
   const now = new Date().toISOString();
   const db = getAdminDb();
 
+  // 1. Seed 1 College (GECA) & 1 Department (IT)
   const tenant: Tenant = {
     id: "geca",
     name: "Government College of Engineering, Aurangabad",
@@ -179,44 +188,129 @@ async function seed() {
     updatedAt: now,
   };
 
-  await db
-    .collection("tenants")
-    .doc(tenant.id)
-    .set(
-      {
-        name: tenant.name,
-        shortCode: tenant.shortCode,
-        status: tenant.status,
-        updatedAt: now,
-        createdAt: tenant.createdAt,
-      },
-      { merge: true },
-    );
+  const program: Program = {
+    id: "geca-it-btech-it",
+    tenantId: "geca",
+    departmentId: "geca-it",
+    name: "Bachelor of Technology (Information Technology)",
+    shortCode: "B.Tech IT",
+    durationYears: 4,
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
 
-  await db
-    .collection("departments")
-    .doc(department.id)
-    .set(
-      {
-        tenantId: department.tenantId,
-        name: department.name,
-        shortCode: department.shortCode,
-        emailDeptCode: department.emailDeptCode,
-        status: department.status,
-        updatedAt: now,
-        createdAt: department.createdAt,
-      },
-      { merge: true },
-    );
+  const academicSession: AcademicSession = {
+    id: "geca-2026-27",
+    tenantId: "geca",
+    name: "2026-27",
+    isCurrent: true,
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
 
-  console.log("Seeded tenant: GECA (geca) -> Department: IT (geca-it)");
+  const syItClass: AcademicClass = {
+    id: "geca-it-geca-2026-27-sy-it",
+    tenantId: "geca",
+    departmentId: "geca-it",
+    programId: program.id,
+    academicSessionId: academicSession.id,
+    yearLabel: "Second Year",
+    semesterLabel: "Semester 3",
+    name: "SY IT",
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
 
+  const batchA: Batch = {
+    id: `${syItClass.id}-batch-a`,
+    tenantId: "geca",
+    departmentId: "geca-it",
+    classId: syItClass.id,
+    name: "Batch A",
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const batchB: Batch = {
+    id: `${syItClass.id}-batch-b`,
+    tenantId: "geca",
+    departmentId: "geca-it",
+    classId: syItClass.id,
+    name: "Batch B",
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const subjects: Subject[] = [
+    {
+      id: "geca-it-it201",
+      tenantId: "geca",
+      departmentId: "geca-it",
+      code: "IT201",
+      name: "Object Oriented Programming",
+      shortName: "OOP",
+      hasTheory: true,
+      hasPractical: true,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "geca-it-it202",
+      tenantId: "geca",
+      departmentId: "geca-it",
+      code: "IT202",
+      name: "Database Management Systems",
+      shortName: "DBMS",
+      hasTheory: true,
+      hasPractical: true,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const offerings: SubjectOffering[] = subjects.map((subject) => ({
+    id: `${syItClass.id}-${subject.id}`,
+    tenantId: "geca",
+    departmentId: "geca-it",
+    academicSessionId: academicSession.id,
+    classId: syItClass.id,
+    subjectId: subject.id,
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  await Promise.all([
+    db.collection("tenants").doc(tenant.id).set(tenant, { merge: true }),
+    db.collection("departments").doc(department.id).set(department, { merge: true }),
+    db.collection("programs").doc(program.id).set(program, { merge: true }),
+    db.collection("academicSessions").doc(academicSession.id).set(academicSession, { merge: true }),
+    db.collection("classes").doc(syItClass.id).set(syItClass, { merge: true }),
+    db.collection("batches").doc(batchA.id).set(batchA, { merge: true }),
+    db.collection("batches").doc(batchB.id).set(batchB, { merge: true }),
+    ...subjects.map((s) => db.collection("subjects").doc(s.id).set(s, { merge: true })),
+    ...offerings.map((o) =>
+      db.collection("subjectOfferings").doc(o.id).set(o, { merge: true }),
+    ),
+  ]);
+
+  console.log("Seeded GECA -> IT -> B.Tech IT -> 2026-27 -> SY IT (Batch A, B) -> OOP, DBMS");
+
+  const uidByKey = new Map<string, string>();
   for (const account of DEMO_ACCOUNTS) {
     const { uid, created } = await ensureAuthUser(
       account.email,
       account.displayName,
       demoPassword,
     );
+    uidByKey.set(account.key, uid);
 
     const userDoc: UserProfile = {
       uid,
@@ -228,44 +322,133 @@ async function seed() {
       updatedAt: now,
     };
 
-    await db.collection("users").doc(uid).set(userDoc, { merge: true });
+    const m: Membership = {
+      id: account.membership.id,
+      userId: uid,
+      tenantId: account.membership.tenantId,
+      departmentId: account.membership.departmentId,
+      roles: account.membership.roles,
+      ...(account.membership.yearLevels
+        ? { yearLevels: account.membership.yearLevels }
+        : {}),
+      ...(account.membership.classLabel
+        ? { classLabel: account.membership.classLabel }
+        : {}),
+      ...(account.membership.semesterLabel
+        ? { semesterLabel: account.membership.semesterLabel }
+        : {}),
+      ...(account.membership.batchLabel
+        ? { batchLabel: account.membership.batchLabel }
+        : {}),
+      ...(account.membership.rollNo ? { rollNo: account.membership.rollNo } : {}),
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    };
 
-    if (account.membership) {
-      const m: Membership = {
-        id: account.membership.id,
-        userId: uid,
-        tenantId: account.membership.tenantId,
-        departmentId: account.membership.departmentId,
-        roles: account.membership.roles,
-        ...(account.membership.yearLevels
-          ? { yearLevels: account.membership.yearLevels }
-          : {}),
-        ...(account.membership.classLabel
-          ? { classLabel: account.membership.classLabel }
-          : {}),
-        ...(account.membership.semesterLabel
-          ? { semesterLabel: account.membership.semesterLabel }
-          : {}),
-        ...(account.membership.batchLabel
-          ? { batchLabel: account.membership.batchLabel }
-          : {}),
-        ...(account.membership.rollNo
-          ? { rollNo: account.membership.rollNo }
-          : {}),
-        status: "active",
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      await db.collection("memberships").doc(m.id).set(m, { merge: true });
-    }
+    await Promise.all([
+      db.collection("users").doc(uid).set(userDoc, { merge: true }),
+      db.collection("memberships").doc(m.id).set(m, { merge: true }),
+    ]);
 
     console.log(
       `${created ? "Created" : "Updated"} ${account.key} account: ${account.email} (uid=${uid})`,
     );
   }
 
-  console.log("MarkLab Phase 1 seed complete.");
+  // 3. Seed Teaching Allocations & Student Enrollments
+  const theoryUid = uidByKey.get("teacher_theory")!;
+  const practicalUid = uidByKey.get("teacher_practical")!;
+  const studentAUid = uidByKey.get("student_batch_a")!;
+  const studentBUid = uidByKey.get("student_batch_b")!;
+
+  const oopOffering = offerings[0]!;
+  const dbmsOffering = offerings[1]!;
+
+  const allocations: TeachingAllocation[] = [
+    {
+      id: `${oopOffering.id}-theory-${theoryUid}`.toLowerCase(),
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      subjectOfferingId: oopOffering.id,
+      teacherId: theoryUid,
+      component: "theory",
+      classId: syItClass.id,
+      batchIds: [],
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: `${dbmsOffering.id}-theory-${theoryUid}`.toLowerCase(),
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      subjectOfferingId: dbmsOffering.id,
+      teacherId: theoryUid,
+      component: "theory",
+      classId: syItClass.id,
+      batchIds: [],
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: `${oopOffering.id}-practical-${practicalUid}`.toLowerCase(),
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      subjectOfferingId: oopOffering.id,
+      teacherId: practicalUid,
+      component: "practical",
+      classId: syItClass.id,
+      batchIds: [batchA.id, batchB.id],
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const enrollments: StudentEnrollment[] = [
+    {
+      id: `${syItClass.id}-${studentAUid}`.toLowerCase(),
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      studentId: studentAUid,
+      classId: syItClass.id,
+      batchId: batchA.id,
+      rollNo: "bt25f06f001",
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: `${syItClass.id}-${studentBUid}`.toLowerCase(),
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      studentId: studentBUid,
+      classId: syItClass.id,
+      batchId: batchB.id,
+      rollNo: "bt25f06f002",
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  await Promise.all([
+    ...allocations.map((a) =>
+      db.collection("teachingAllocations").doc(a.id).set(a, { merge: true }),
+    ),
+    ...enrollments.map((e) =>
+      db.collection("studentEnrollments").doc(e.id).set(e, { merge: true }),
+    ),
+  ]);
+
+  console.log("MarkLab Phase 2 seed complete.");
 }
 
 seed().catch((err) => {

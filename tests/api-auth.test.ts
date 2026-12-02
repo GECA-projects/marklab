@@ -45,6 +45,13 @@ vi.mock("@/lib/firebase/admin", () => ({
         docs,
         size: docs.length,
       });
+      const emptyQuery: {
+        where: () => typeof emptyQuery;
+        get: () => Promise<ReturnType<typeof makeSnapshot>>;
+      } = {
+        where: () => emptyQuery,
+        get: async () => makeSnapshot([]),
+      };
       return {
         get: async () => {
           if (name === "tenants") {
@@ -62,9 +69,7 @@ vi.mock("@/lib/firebase/admin", () => ({
           }
           return makeSnapshot([]);
         },
-        where: () => ({
-          get: async () => makeSnapshot([]),
-        }),
+        where: () => emptyQuery,
       };
     },
   }),

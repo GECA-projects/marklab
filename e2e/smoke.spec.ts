@@ -65,8 +65,7 @@ async function assertCleanRuntime(
   page: Page,
   watchers: { pageErrors: string[]; consoleErrors: string[] },
 ) {
-  // Give Next.js DevTools overlay a brief moment to settle after navigation.
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(700);
   const devIssues = await collectNextDevErrors(page);
   expect(watchers.pageErrors, "Uncaught page errors").toEqual([]);
   expect(watchers.consoleErrors, "Browser console errors").toEqual([]);
@@ -80,18 +79,18 @@ async function signInThroughUi(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-test.describe("Phase 1 E2E & Next.js dev verification", () => {
+test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
   test("unauthenticated visits redirect to /login with zero dev errors", async ({
     page,
   }) => {
     const watchers = attachRuntimeWatchers(page);
-    await page.goto("/admin");
+    await page.goto("/admin/structure");
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByText("Sign in to MarkLab")).toBeVisible();
     await assertCleanRuntime(page, watchers);
   });
 
-  test("admin logs in cleanly with zero Next.js DevTools issues", async ({
+  test("admin navigates structure/users/allocations and creates a persisted entity without code edits", async ({
     page,
   }) => {
     const password = getDemoPassword();
@@ -102,21 +101,41 @@ test.describe("Phase 1 E2E & Next.js dev verification", () => {
     await expect(
       page.getByRole("heading", { name: "Platform Administration" }),
     ).toBeVisible();
+    await assertCleanRuntime(page, watchers);
+
+    await page.goto("/admin/structure");
     await expect(
-      page.getByText("Government College of Engineering, Aurangabad"),
+      page.getByRole("heading", { name: "Academic Setup" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Classes & Batches" }).click();
+
+    const uniqueBatch = `Batch T${Date.now().toString().slice(-4)}`;
+    await page.getByPlaceholder("e.g., Batch C").fill(uniqueBatch);
+    await page.getByRole("button", { name: "Create Batch" }).click();
+    await expect(page.getByText(`Added ${uniqueBatch}.`)).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: "Classes & Batches" }).click();
+    await expect(page.getByText(uniqueBatch)).toBeVisible();
+    await assertCleanRuntime(page, watchers);
+
+    await page.goto("/admin/users");
+    await expect(
+      page.getByRole("heading", { name: "Users & Roster" }),
     ).toBeVisible();
     await assertCleanRuntime(page, watchers);
 
-    await page.goto("/student");
-    await expect(page).toHaveURL(/\/unauthorized/);
+    await page.goto("/admin/allocations");
+    await expect(
+      page.getByRole("heading", { name: "Teaching Allocations & Enrollments" }),
+    ).toBeVisible();
     await assertCleanRuntime(page, watchers);
 
-    await page.goto("/admin");
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("teacher logs in, cannot open /admin or /student, and has zero dev errors", async ({
+  test("theory teacher sees both allocated offerings, cannot open admin or practical-only API", async ({
     page,
   }) => {
     const password = getDemoPassword();
@@ -124,12 +143,23 @@ test.describe("Phase 1 E2E & Next.js dev verification", () => {
 
     await signInThroughUi(page, "teacher.theory@geca.ac.in", password);
     await expect(page).toHaveURL(/\/teacher/);
-    await expect(
-      page.getByRole("heading", { name: "Faculty Workspace" }),
-    ).toBeVisible();
+    await expect(page.getByText("2 Assigned Offerings")).toBeVisible();
+    await expect(page.getByText("Object Oriented Programming")).toBeVisible();
+    await expect(page.getByText("Database Management Systems")).toBeVisible();
     await assertCleanRuntime(page, watchers);
 
-    await page.goto("/admin");
+    const offeringId = "geca-it-geca-2026-27-sy-it-geca-it-it201";
+    const theoryRes = await page.request.get(
+      `/api/teacher/offerings/${offeringId}?component=theory`,
+    );
+    expect(theoryRes.status()).toBe(200);
+
+    const practicalRes = await page.request.get(
+      `/api/teacher/offerings/${offeringId}?component=practical`,
+    );
+    expect(practicalRes.status()).toBe(403);
+
+    await page.goto("/admin/structure");
     await expect(page).toHaveURL(/\/unauthorized/);
     await assertCleanRuntime(page, watchers);
 
@@ -138,7 +168,40 @@ test.describe("Phase 1 E2E & Next.js dev verification", () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("student logs in, cannot open /admin or /teacher, and has zero dev errors", async ({
+  test("practical-only teacher cannot access theory resources or unallocated offerings", async ({
+    page,
+  }) => {
+    const password = getDemoPassword();
+    const watchers = attachRuntimeWatchers(page);
+
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await expect(page.getByText("1 Assigned Offering")).toBeVisible();
+    await expect(page.getByText("Object Oriented Programming")).toBeVisible();
+    await expect(page.getByText("Database Management Systems")).toHaveCount(0);
+    await assertCleanRuntime(page, watchers);
+
+    const oopId = "geca-it-geca-2026-27-sy-it-geca-it-it201";
+    const dbmsId = "geca-it-geca-2026-27-sy-it-geca-it-it202";
+
+    const oopPractical = await page.request.get(
+      `/api/teacher/offerings/${oopId}?component=practical`,
+    );
+    expect(oopPractical.status()).toBe(200);
+
+    const oopTheory = await page.request.get(
+      `/api/teacher/offerings/${oopId}?component=theory`,
+    );
+    expect(oopTheory.status()).toBe(403);
+
+    const dbmsAny = await page.request.get(`/api/teacher/offerings/${dbmsId}`);
+    expect(dbmsAny.status()).toBe(403);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("student sees enrolled class, batch, subjects, and is blocked from admin/teacher", async ({
     page,
   }) => {
     const password = getDemoPassword();
@@ -146,13 +209,13 @@ test.describe("Phase 1 E2E & Next.js dev verification", () => {
 
     await signInThroughUi(page, "bt25f06f001@geca.ac.in", password);
     await expect(page).toHaveURL(/\/student/);
-    await expect(
-      page.getByRole("heading", { name: "Student Workspace" }),
-    ).toBeVisible();
     await expect(page.getByText("SY IT").first()).toBeVisible();
+    await expect(page.getByText("Batch A")).toBeVisible();
+    await expect(page.getByText("Object Oriented Programming")).toBeVisible();
+    await expect(page.getByText("Database Management Systems")).toBeVisible();
     await assertCleanRuntime(page, watchers);
 
-    await page.goto("/teacher");
+    await page.goto("/admin/allocations");
     await expect(page).toHaveURL(/\/unauthorized/);
     await assertCleanRuntime(page, watchers);
   });

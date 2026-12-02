@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   Building2,
@@ -90,12 +91,13 @@ async function AdminOverviewContent() {
                   Institutions
                 </div>
               </div>
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              <Link
+                href="/admin/structure"
+                aria-label="Open Academic Setup"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151] transition-colors hover:bg-[#e5e7ec]"
               >
                 <ArrowUpRight className="h-4 w-4" />
-              </span>
+              </Link>
             </div>
 
             <div className="mt-5 flex items-baseline gap-2">
@@ -128,12 +130,13 @@ async function AdminOverviewContent() {
                   Memberships
                 </div>
               </div>
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              <Link
+                href="/admin/allocations"
+                aria-label="Open Allocations"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151] transition-colors hover:bg-[#e5e7ec]"
               >
                 <ArrowUpRight className="h-4 w-4" />
-              </span>
+              </Link>
             </div>
 
             <div className="mt-5 flex items-baseline gap-2">
@@ -166,12 +169,13 @@ async function AdminOverviewContent() {
                   Accounts
                 </div>
               </div>
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              <Link
+                href="/admin/users"
+                aria-label="Open Users & Roster"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151] transition-colors hover:bg-[#e5e7ec]"
               >
                 <ArrowUpRight className="h-4 w-4" />
-              </span>
+              </Link>
             </div>
 
             <div className="mt-5 flex items-baseline gap-2">

@@ -11,17 +11,26 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { IconBadge } from "@/components/ui/icon-badge";
 import { requireServerRole } from "@/lib/auth/session";
+import { loadTeacherScopedOfferings } from "@/lib/data/academic-store";
 
 async function TeacherWorkspaceContent() {
   const session = await requireServerRole(["teacher", "hod"]);
   const teacherMemberships = session.memberships.filter(
     (m) => m.roles.includes("teacher") || m.roles.includes("hod"),
   );
+  const scopedOfferings = await loadTeacherScopedOfferings(session.uid);
 
   const primary = teacherMemberships[0];
   const years = Array.from(
     new Set(teacherMemberships.flatMap((m) => m.yearLevels ?? [])),
   );
+
+  const theoryCount = scopedOfferings.filter(
+    (o) => o.allocation.component === "theory",
+  ).length;
+  const practicalCount = scopedOfferings.filter(
+    (o) => o.allocation.component === "practical",
+  ).length;
 
   return (
     <AppShell session={session} activePortal="teacher">
@@ -33,11 +42,12 @@ async function TeacherWorkspaceContent() {
               Faculty Workspace
             </h1>
             <p className="mt-0.5 text-sm text-[#6b7280]">
-              Scoped strictly to your assigned department, year groups, and batches.
+              Only subject offerings and batch scopes allocated to you appear here.
             </p>
           </div>
           <span className="inline-flex items-center rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
-            Phase 1 · Faculty Scope
+            {scopedOfferings.length} Assigned Offering
+            {scopedOfferings.length === 1 ? "" : "s"}
           </span>
         </div>
 
@@ -50,9 +60,9 @@ async function TeacherWorkspaceContent() {
                   <Building2 className="h-4 w-4" />
                 </IconBadge>
                 <div className="text-sm font-medium leading-tight text-[#111318]">
-                  Department
+                  Assigned
                   <br />
-                  Scope
+                  Offerings
                 </div>
               </div>
               <span
@@ -62,14 +72,17 @@ async function TeacherWorkspaceContent() {
                 <ArrowUpRight className="h-4 w-4" />
               </span>
             </div>
-            <div className="mt-5">
-              <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
-                {primary?.departmentShortCode ?? "IT"}
-              </p>
-              <p className="mt-1 text-xs text-[#6b7280]">
-                {primary?.departmentName ?? "Information Technology"}
-              </p>
+            <div className="mt-5 flex items-baseline gap-2">
+              <span className="text-[36px] font-medium leading-none tracking-[-0.03em] tabular-nums text-[#111318]">
+                {scopedOfferings.length}
+              </span>
+              <span className="text-xs font-medium text-[#16b33e]">
+                {theoryCount} theory · {practicalCount} practical
+              </span>
             </div>
+            <p className="mt-4 border-t border-[#f0f1f5] pt-3 text-xs text-[#6b7280]">
+              {primary?.departmentName ?? "Information Technology"}
+            </p>
           </div>
 
           <div className="bento-card flex flex-col justify-between p-6">
@@ -93,10 +106,10 @@ async function TeacherWorkspaceContent() {
             </div>
             <div className="mt-5">
               <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
-                {years.length > 0 ? years.join(", ") : "Pending"}
+                {years.length > 0 ? years.join(", ") : "All Years"}
               </p>
               <p className="mt-1 text-xs text-[#6b7280]">
-                {primary?.classLabel ?? "Configured in Phase 2 allocations"}
+                {primary?.classLabel ?? "Configured via Admin Allocations"}
               </p>
             </div>
           </div>
@@ -108,9 +121,9 @@ async function TeacherWorkspaceContent() {
                   <BookOpenCheck className="h-4 w-4" />
                 </IconBadge>
                 <div className="text-sm font-medium leading-tight text-[#111318]">
-                  Batch
+                  Strict
                   <br />
-                  Coverage
+                  Access Scope
                 </div>
               </div>
               <span
@@ -122,93 +135,86 @@ async function TeacherWorkspaceContent() {
             </div>
             <div className="mt-5">
               <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
-                {primary?.batchLabel ?? "All Assigned"}
+                {practicalCount > 0 && theoryCount === 0
+                  ? "Practical Only"
+                  : theoryCount > 0 && practicalCount === 0
+                    ? "Theory Only"
+                    : "Theory & Practical"}
               </p>
               <p className="mt-1 text-xs text-[#6b7280]">
-                Subject-wise theory &amp; practical split in Phase 2
+                Theory and practical permissions are isolated
               </p>
             </div>
           </div>
         </div>
 
-        {/* Detail Cards */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="bento-card p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-medium text-[#111318]">
-                  Verified Faculty Memberships
-                </h2>
-                <p className="text-xs text-[#6b7280]">
-                  Active institutional roles attached to your account
-                </p>
-              </div>
-            </div>
-            {teacherMemberships.length === 0 ? (
-              <EmptyState
-                title="No faculty membership active"
-                description="Ask your department administrator to assign your faculty membership."
-              />
-            ) : (
-              <div className="space-y-3">
-                {teacherMemberships.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-[16px] bg-[#f7f8fa] p-4 ring-1 ring-black/[0.04]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-[#111318]">
-                        {m.tenantShortCode ?? m.tenantId} ·{" "}
-                        {m.departmentName ?? m.departmentId}
-                      </p>
-                      <div className="flex gap-1.5">
-                        {m.roles.map((role) => (
-                          <Badge key={role} variant="indigo">
-                            {role.toUpperCase()}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#6b7280]">
-                      {m.yearLevels?.length ? (
-                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
-                          Years: {m.yearLevels.join(", ")}
-                        </span>
-                      ) : null}
-                      {m.classLabel ? (
-                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
-                          Classes: {m.classLabel}
-                        </span>
-                      ) : null}
-                      {m.batchLabel ? (
-                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
-                          Batches: {m.batchLabel}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="bento-card p-6">
-            <div className="mb-4 flex items-center gap-2.5">
+        {/* Allocated Subject Offerings */}
+        <div className="bento-card p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
               <CalendarClock className="h-4 w-4 text-[#146ef5]" />
               <div>
                 <h2 className="text-base font-medium text-[#111318]">
-                  Theory Assignments &amp; Practical Journals
+                  My Teaching Allocations
                 </h2>
                 <p className="text-xs text-[#6b7280]">
-                  Publishing, PDF review, and My Signature unlock in Phases 3–4
+                  Subject offerings, class/batch scopes, and enrolled student counts
                 </p>
               </div>
             </div>
-            <EmptyState
-              title="Ready for Phase 2 & 3 setup"
-              description="Once subject offerings and allocations are configured in Phase 2, your assigned classes and batch practicals will appear here."
-            />
+            <Badge variant="indigo">Phase 2 · Live Allocations</Badge>
           </div>
+
+          {scopedOfferings.length === 0 ? (
+            <EmptyState
+              title="No subject offerings allocated yet"
+              description="Ask an administrator to allocate your subject offerings and batches in Admin → Allocations."
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {scopedOfferings.map((item) => (
+                <div
+                  key={item.allocation.id}
+                  className="rounded-[18px] bg-[#f7f8fa] p-4 ring-1 ring-black/[0.04]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-mono text-[#6b7280]">
+                        {item.subject.code} · {item.academicSession.name}
+                      </p>
+                      <h3 className="mt-0.5 text-base font-medium text-[#111318]">
+                        {item.subject.name}
+                      </h3>
+                    </div>
+                    <Badge
+                      variant={
+                        item.allocation.component === "theory"
+                          ? "indigo"
+                          : "success"
+                      }
+                    >
+                      {item.allocation.component}
+                    </Badge>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#4b5563]">
+                    <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                      {item.academicClass.name} ({item.academicClass.semesterLabel})
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                      {item.allocation.batchIds.length > 0
+                        ? item.batches.map((b) => b.name).join(", ")
+                        : "Entire Class"}
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                      {item.enrolledStudentCount} enrolled student
+                      {item.enrolledStudentCount === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </AppShell>
