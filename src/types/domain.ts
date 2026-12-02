@@ -122,6 +122,48 @@ export interface StudentEnrollment {
   classId: string;
   batchId: string;
   rollNo: string;
+  subjectOfferingIds?: string[];
+  status: EntityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OnboardingRequestStatus = "pending" | "approved" | "rejected";
+
+export interface TeacherOnboardingSelection {
+  subjectOfferingId: string;
+  component: TeachingComponent;
+}
+
+export interface TeacherOnboardingRequest {
+  id: string;
+  email: string;
+  displayName: string;
+  tenantId: string;
+  departmentId: string;
+  yearLevels: string[];
+  selections: TeacherOnboardingSelection[];
+  status: OnboardingRequestStatus;
+  createdUid?: string;
+  reviewedByUid?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApprovedStudentRosterEntry {
+  id: string;
+  tenantId: string;
+  departmentId: string;
+  academicSessionId: string;
+  classId: string;
+  batchId: string;
+  subjectOfferingId: string;
+  rollNo: string;
+  studentName: string;
+  email: string;
+  uploadedByUid: string;
   status: EntityStatus;
   createdAt: string;
   updatedAt: string;

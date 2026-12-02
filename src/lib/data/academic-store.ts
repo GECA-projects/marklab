@@ -245,11 +245,17 @@ export async function loadStudentScopedEnrollments(
     const department = departments.get(enrollment.departmentId);
     if (!academicClass || !batch || !academicSession || !department) continue;
 
+    const allowedOfferingIds =
+      enrollment.subjectOfferingIds && enrollment.subjectOfferingIds.length > 0
+        ? new Set(enrollment.subjectOfferingIds)
+        : null;
+
     const classOfferings = allOfferings
       .filter(
         (o) =>
           o.classId === academicClass.id &&
-          o.academicSessionId === academicSession.id,
+          o.academicSessionId === academicSession.id &&
+          (!allowedOfferingIds || allowedOfferingIds.has(o.id)),
       )
       .map((offering) => {
         const subject = subjects.get(offering.subjectId);

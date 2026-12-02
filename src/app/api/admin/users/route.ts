@@ -210,6 +210,31 @@ export async function PATCH(request: Request) {
     if (!userSnap.exists) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
+    const existingUser = userSnap.data() as UserProfile;
+
+    // Prevent deactivating or demoting the last active Super-Admin
+    if (
+      existingUser.isSuperAdmin &&
+      (input.status === "inactive" || input.isSuperAdmin === false)
+    ) {
+      const superAdminsSnap = await db
+        .collection("users")
+        .where("isSuperAdmin", "==", true)
+        .where("status", "==", "active")
+        .get();
+      const otherActiveSuperAdmins = superAdminsSnap.docs.filter(
+        (d) => d.id !== input.uid,
+      );
+      if (otherActiveSuperAdmins.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Cannot deactivate or remove super-admin rights from the last active Super-Admin.",
+          },
+          { status: 400 },
+        );
+      }
+    }
 
     const userUpdates: Record<string, unknown> = { updatedAt: now };
     if (input.displayName !== undefined) {

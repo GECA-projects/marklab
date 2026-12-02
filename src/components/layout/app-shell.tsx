@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpenCheck,
   Building2,
+  ClipboardCheck,
+  FileSpreadsheet,
   GitBranch,
   GraduationCap,
   Layers,
@@ -27,6 +29,8 @@ type NavIconType =
   | "structure"
   | "users"
   | "allocations"
+  | "onboarding"
+  | "roster"
   | "teacher"
   | "student";
 
@@ -52,6 +56,10 @@ function NavIcon({ icon }: { icon: NavIconType }) {
       return <Users className="h-4 w-4" />;
     case "allocations":
       return <GitBranch className="h-4 w-4" />;
+    case "onboarding":
+      return <ClipboardCheck className="h-4 w-4" />;
+    case "roster":
+      return <FileSpreadsheet className="h-4 w-4" />;
     case "teacher":
       return <BookOpenCheck className="h-4 w-4" />;
     case "student":
@@ -102,14 +110,36 @@ export function AppShell({
         icon: "allocations",
         dotColor: "#16b33e",
       },
+      {
+        href: "/admin/onboarding",
+        label: "Faculty Requests",
+        icon: "onboarding",
+        dotColor: "#146ef5",
+      },
     );
   } else if (activePortal === "teacher") {
-    navItems.push({
-      href: "/teacher",
-      label: "Faculty Workspace",
-      icon: "teacher",
-      dotColor: "#146ef5",
-    });
+    navItems.push(
+      {
+        href: "/teacher",
+        label: "Faculty Workspace",
+        icon: "teacher",
+        dotColor: "#146ef5",
+      },
+      {
+        href: "/teacher/roster",
+        label: "Student Roster",
+        icon: "roster",
+        dotColor: "#16b33e",
+      },
+    );
+    if (session.roles.includes("hod")) {
+      navItems.push({
+        href: "/teacher/onboarding",
+        label: "Faculty Approvals",
+        icon: "onboarding",
+        dotColor: "#f62a7c",
+      });
+    }
   } else if (activePortal === "student") {
     navItems.push({
       href: "/student",
@@ -364,12 +394,14 @@ export function AppShell({
                 aria-label="Top workspace navigation"
                 className="hidden items-center gap-1.5 sm:flex"
               >
-                {(activePortal === "admin" ? navItems : portalTabs).map(
-                  (item) => {
-                    const isActive =
-                      activePortal === "admin"
-                        ? pathname === item.href
-                        : pathname.startsWith(item.href);
+                {(activePortal === "admin" || activePortal === "teacher"
+                  ? navItems
+                  : portalTabs
+                ).map((item) => {
+                  const isActive =
+                    activePortal === "admin" || activePortal === "teacher"
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
                     return (
                       <Link
                         key={item.href}

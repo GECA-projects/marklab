@@ -4,6 +4,7 @@ import { getAdminAuth, getAdminDb } from "../src/lib/firebase/admin";
 import type {
   AcademicClass,
   AcademicSession,
+  ApprovedStudentRosterEntry,
   Batch,
   Department,
   Membership,
@@ -42,83 +43,116 @@ interface SeedAccount {
   };
 }
 
-const DEMO_ACCOUNTS: SeedAccount[] = [
-  {
-    key: "admin",
-    email: "admin.demo@geca.ac.in",
-    displayName: "Dr. R. K. Sharma (Demo Admin)",
-    isSuperAdmin: true,
-    membership: {
-      id: "geca_admin_demo",
-      tenantId: "geca",
-      departmentId: "geca-it",
-      roles: ["hod"],
+function buildDemoAccounts(superAdminEmail: string): SeedAccount[] {
+  const accounts: SeedAccount[] = [
+    {
+      key: "owner_super_admin",
+      email: superAdminEmail.toLowerCase(),
+      displayName: "Tareque Syed (Super-Admin)",
+      isSuperAdmin: true,
+      membership: {
+        id: "geca_owner_super_admin",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["hod"],
+      },
     },
-  },
-  {
-    key: "teacher_theory",
-    email: "teacher.theory@geca.ac.in",
-    displayName: "Prof. A. Kulkarni (Demo Teacher)",
-    isSuperAdmin: false,
-    membership: {
-      id: "geca_it_teacher_theory",
-      tenantId: "geca",
-      departmentId: "geca-it",
-      roles: ["teacher"],
-      yearLevels: ["SY", "TY"],
-      classLabel: "SY IT, TY IT",
+    {
+      key: "hod_it",
+      email: "hod.it@geca.ac.in",
+      displayName: "Dr. R. K. Sharma (IT HOD)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_hod",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["hod", "teacher"],
+        yearLevels: ["SY", "TY", "Fourth Year"],
+        classLabel: "SY IT",
+      },
     },
-  },
-  {
-    key: "teacher_practical",
-    email: "teacher.practical@geca.ac.in",
-    displayName: "Prof. S. Deshmukh (Demo Teacher)",
-    isSuperAdmin: false,
-    membership: {
-      id: "geca_it_teacher_practical",
-      tenantId: "geca",
-      departmentId: "geca-it",
-      roles: ["teacher"],
-      yearLevels: ["SY"],
-      classLabel: "SY IT",
-      batchLabel: "Batch A, Batch B",
+    {
+      key: "teacher_theory",
+      email: "teacher.theory@geca.ac.in",
+      displayName: "Prof. A. Kulkarni (Demo Teacher)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_teacher_theory",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["teacher"],
+        yearLevels: ["SY", "TY"],
+        classLabel: "SY IT, TY IT",
+      },
     },
-  },
-  {
-    key: "student_batch_a",
-    email: "bt25f06f001@geca.ac.in",
-    displayName: "Aarav Patil (Demo Student)",
-    isSuperAdmin: false,
-    membership: {
-      id: "geca_it_bt25f06f001",
-      tenantId: "geca",
-      departmentId: "geca-it",
-      roles: ["student"],
-      yearLevels: ["SY"],
-      classLabel: "SY IT",
-      semesterLabel: "Semester 3",
-      batchLabel: "Batch A",
-      rollNo: "bt25f06f001",
+    {
+      key: "teacher_practical",
+      email: "teacher.practical@geca.ac.in",
+      displayName: "Prof. S. Deshmukh (Demo Teacher)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_teacher_practical",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["teacher"],
+        yearLevels: ["SY"],
+        classLabel: "SY IT",
+        batchLabel: "Batch A, Batch B",
+      },
     },
-  },
-  {
-    key: "student_batch_b",
-    email: "bt25f06f002@geca.ac.in",
-    displayName: "Sneha Joshi (Demo Student)",
-    isSuperAdmin: false,
-    membership: {
-      id: "geca_it_bt25f06f002",
-      tenantId: "geca",
-      departmentId: "geca-it",
-      roles: ["student"],
-      yearLevels: ["SY"],
-      classLabel: "SY IT",
-      semesterLabel: "Semester 3",
-      batchLabel: "Batch B",
-      rollNo: "bt25f06f002",
+    {
+      key: "student_batch_a",
+      email: "bt25f06f001@geca.ac.in",
+      displayName: "Aarav Patil (Demo Student)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_bt25f06f001",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["student"],
+        yearLevels: ["SY"],
+        classLabel: "SY IT",
+        semesterLabel: "Semester 3",
+        batchLabel: "Batch A",
+        rollNo: "bt25f06f001",
+      },
     },
-  },
-];
+    {
+      key: "student_batch_b",
+      email: "bt25f06f002@geca.ac.in",
+      displayName: "Sneha Joshi (Demo Student)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_bt25f06f002",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["student"],
+        yearLevels: ["SY"],
+        classLabel: "SY IT",
+        semesterLabel: "Semester 3",
+        batchLabel: "Batch B",
+        rollNo: "bt25f06f002",
+      },
+    },
+  ];
+
+  if (superAdminEmail.toLowerCase() !== "admin.demo@geca.ac.in") {
+    accounts.push({
+      key: "admin_demo",
+      email: "admin.demo@geca.ac.in",
+      displayName: "Demo Super-Admin",
+      isSuperAdmin: true,
+      membership: {
+        id: "geca_admin_demo",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["hod"],
+      },
+    });
+  }
+
+  return accounts;
+}
 
 async function ensureAuthUser(
   email: string,
@@ -164,10 +198,12 @@ async function seed() {
     );
   }
 
+  const superAdminEmail =
+    process.env.SUPER_ADMIN_EMAIL?.trim() || "tareque1234syed@gmail.com";
+
   const now = new Date().toISOString();
   const db = getAdminDb();
 
-  // 1. Seed 1 College (GECA) & 1 Department (IT)
   const tenant: Tenant = {
     id: "geca",
     name: "Government College of Engineering, Aurangabad",
@@ -301,10 +337,10 @@ async function seed() {
     ),
   ]);
 
-  console.log("Seeded GECA -> IT -> B.Tech IT -> 2026-27 -> SY IT (Batch A, B) -> OOP, DBMS");
-
+  const accounts = buildDemoAccounts(superAdminEmail);
   const uidByKey = new Map<string, string>();
-  for (const account of DEMO_ACCOUNTS) {
+
+  for (const account of accounts) {
     const { uid, created } = await ensureAuthUser(
       account.email,
       account.displayName,
@@ -356,7 +392,6 @@ async function seed() {
     );
   }
 
-  // 3. Seed Teaching Allocations & Student Enrollments
   const theoryUid = uidByKey.get("teacher_theory")!;
   const practicalUid = uidByKey.get("teacher_practical")!;
   const studentAUid = uidByKey.get("student_batch_a")!;
@@ -420,6 +455,7 @@ async function seed() {
       classId: syItClass.id,
       batchId: batchA.id,
       rollNo: "bt25f06f001",
+      subjectOfferingIds: [oopOffering.id, dbmsOffering.id],
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -433,6 +469,42 @@ async function seed() {
       classId: syItClass.id,
       batchId: batchB.id,
       rollNo: "bt25f06f002",
+      subjectOfferingIds: [oopOffering.id, dbmsOffering.id],
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const rosterEntries: ApprovedStudentRosterEntry[] = [
+    {
+      id: `${oopOffering.id}-bt25f06f001-geca-ac-in`,
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      classId: syItClass.id,
+      batchId: batchA.id,
+      subjectOfferingId: oopOffering.id,
+      rollNo: "bt25f06f001",
+      studentName: "Aarav Patil (Demo Student)",
+      email: "bt25f06f001@geca.ac.in",
+      uploadedByUid: theoryUid,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: `${oopOffering.id}-bt25f06f002-geca-ac-in`,
+      tenantId: "geca",
+      departmentId: "geca-it",
+      academicSessionId: academicSession.id,
+      classId: syItClass.id,
+      batchId: batchB.id,
+      subjectOfferingId: oopOffering.id,
+      rollNo: "bt25f06f002",
+      studentName: "Sneha Joshi (Demo Student)",
+      email: "bt25f06f002@geca.ac.in",
+      uploadedByUid: theoryUid,
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -446,9 +518,12 @@ async function seed() {
     ...enrollments.map((e) =>
       db.collection("studentEnrollments").doc(e.id).set(e, { merge: true }),
     ),
+    ...rosterEntries.map((r) =>
+      db.collection("approvedStudentRoster").doc(r.id).set(r, { merge: true }),
+    ),
   ]);
 
-  console.log("MarkLab Phase 2 seed complete.");
+  console.log("MarkLab Phase 2.5 seed complete.");
 }
 
 seed().catch((err) => {

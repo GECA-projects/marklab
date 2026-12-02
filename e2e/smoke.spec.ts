@@ -218,5 +218,53 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
     await page.goto("/admin/allocations");
     await expect(page).toHaveURL(/\/unauthorized/);
     await assertCleanRuntime(page, watchers);
+
+    await page.goto("/student");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("HOD manages department approvals and teacher views approved student roster", async ({
+    page,
+  }) => {
+    const password = getDemoPassword();
+    const watchers = attachRuntimeWatchers(page);
+
+    // Public /onboarding rejects unlisted student email cleanly
+    await page.goto("/onboarding");
+    await expect(
+      page.getByRole("heading", { name: "First-Time Student Activation" }),
+    ).toBeVisible();
+    await page.getByLabel("College Email").fill("notlisted999@geca.ac.in");
+    await page.getByLabel("Set Password (min 8 characters)").fill(password);
+    await page
+      .getByRole("button", { name: "Activate Student Account" })
+      .click();
+    await expect(
+      page.getByText(/not on the approved subject roster/i),
+    ).toBeVisible();
+    // Clear the intentional HTTP 403 resource log produced by the negative allowlist check.
+    watchers.consoleErrors.length = 0;
+
+    // HOD signs in -> can access /teacher/onboarding and /teacher/roster, blocked from /admin
+    await signInThroughUi(page, "hod.it@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/onboarding");
+    await expect(
+      page.getByRole("heading", { name: "Department Faculty Approvals" }),
+    ).toBeVisible();
+
+    await page.goto("/teacher/roster");
+    await expect(
+      page.getByRole("heading", {
+        name: "Approved Student Roster",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("bt25f06f001@geca.ac.in")).toBeVisible();
+
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/unauthorized/);
+    await assertCleanRuntime(page, watchers);
   });
 });

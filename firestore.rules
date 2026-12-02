@@ -88,6 +88,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Teacher onboarding requests & approved student roster: server-only writes, super-admin reads.
+    match /teacherOnboardingRequests/{requestId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /approvedStudentRoster/{entryId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

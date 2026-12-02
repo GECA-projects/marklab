@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { ArrowUpRight, Lock, Mail } from "lucide-react";
@@ -165,9 +166,14 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <div className="mt-6 flex items-center justify-between border-t border-[#e6e8ee] pt-4 text-xs text-[#6b7280]">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#e6e8ee] pt-4 text-xs text-[#6b7280]">
         <span>GECA · IT Department</span>
-        <span>Role-verified access</span>
+        <Link
+          href="/onboarding"
+          className="font-medium text-[#146ef5] hover:underline"
+        >
+          Activate Student / Request Faculty Access →
+        </Link>
       </div>
     </div>
   );
