@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -111,6 +112,10 @@ export async function loadAuthSessionForUid(
 export async function getServerSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+
+  // Stop Next.js 16 Partial Prefetching runtime prerenders before Firebase
+  // token verification reads current time (Date.now) synchronously.
+  await io();
 
   if (!sessionCookie) {
     return null;
