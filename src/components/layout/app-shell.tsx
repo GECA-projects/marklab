@@ -4,7 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpenCheck,
   Building2,
+  GraduationCap,
+  LayoutDashboard,
   LogOut,
   Menu,
   ShieldCheck,
@@ -16,10 +19,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { AuthSession, PrimaryPortalRole } from "@/types/domain";
 
-interface TopTab {
+interface NavItem {
   href: string;
   label: string;
-  active: boolean;
+  icon: "admin" | "teacher" | "student";
+  dotColor: string;
 }
 
 function getInitials(name: string): string {
@@ -27,6 +31,12 @@ function getInitials(name: string): string {
   if (parts.length === 0) return "ML";
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
+
+function NavIcon({ icon }: { icon: NavItem["icon"] }) {
+  if (icon === "teacher") return <BookOpenCheck className="h-4 w-4" />;
+  if (icon === "student") return <GraduationCap className="h-4 w-4" />;
+  return <LayoutDashboard className="h-4 w-4" />;
 }
 
 export function AppShell({
@@ -43,26 +53,63 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
-  const tabs: TopTab[] = [];
+  const navItems: NavItem[] = [];
+  if (activePortal === "admin") {
+    navItems.push({
+      href: "/admin",
+      label: "Admin Overview",
+      icon: "admin",
+      dotColor: "#16b33e",
+    });
+  } else if (activePortal === "teacher") {
+    navItems.push({
+      href: "/teacher",
+      label: "Faculty Workspace",
+      icon: "teacher",
+      dotColor: "#146ef5",
+    });
+  } else if (activePortal === "student") {
+    navItems.push({
+      href: "/student",
+      label: "Student Workspace",
+      icon: "student",
+      dotColor: "#f62a7c",
+    });
+  }
+
+  const portalTabs: Array<{
+    href: string;
+    label: string;
+    active: boolean;
+    icon: NavItem["icon"];
+    dotColor: string;
+  }> = [];
+
   if (session.roles.includes("admin")) {
-    tabs.push({
+    portalTabs.push({
       href: "/admin",
       label: "Admin Overview",
       active: pathname.startsWith("/admin"),
+      icon: "admin",
+      dotColor: "#16b33e",
     });
   }
   if (session.roles.includes("teacher") || session.roles.includes("hod")) {
-    tabs.push({
+    portalTabs.push({
       href: "/teacher",
       label: "Faculty",
       active: pathname.startsWith("/teacher"),
+      icon: "teacher",
+      dotColor: "#146ef5",
     });
   }
   if (session.roles.includes("student")) {
-    tabs.push({
+    portalTabs.push({
       href: "/student",
       label: "Student",
       active: pathname.startsWith("/student"),
+      icon: "student",
+      dotColor: "#f62a7c",
     });
   }
 
@@ -95,149 +142,226 @@ export function AppShell({
 
   const initials = getInitials(session.displayName);
 
-  return (
-    <div className="min-h-screen bg-[var(--canvas)] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1260px] flex-col rounded-[28px] bg-[var(--surface)] p-4 shadow-[0_12px_40px_rgba(17,19,24,0.06)] ring-1 ring-black/[0.04] sm:p-7">
-        {/* Top Floating Pill Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
-          {/* Left: Brand Pill */}
-          <div className="flex items-center gap-2.5">
-            <Link
-              href={
-                activePortal === "admin"
-                  ? "/admin"
-                  : activePortal === "teacher"
-                    ? "/teacher"
-                    : "/student"
-              }
-              className="inline-flex items-center gap-2.5 rounded-full bg-[#f0f1f5] px-4 py-2 transition-colors hover:bg-[#e7e9ef]"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1a1b1e] text-[11px] font-semibold text-white">
-                M
-              </span>
-              <span className="text-sm font-semibold tracking-[-0.02em] text-[#111318]">
-                MarkLab
-              </span>
-            </Link>
-
-            <span className="hidden items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-[#4b5563] shadow-2xs ring-1 ring-black/[0.05] xl:inline-flex">
-              <Building2 className="h-3.5 w-3.5 text-[#146ef5]" />
-              {session.activeContextLabel}
+  const sidebarBody = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div className="space-y-6">
+        {/* Brand Pill */}
+        <Link
+          href={
+            activePortal === "admin"
+              ? "/admin"
+              : activePortal === "teacher"
+                ? "/teacher"
+                : "/student"
+          }
+          onClick={() => setMobileOpen(false)}
+          className="flex items-center justify-between rounded-full bg-[#f2f3f6] px-3.5 py-2.5 transition-colors hover:bg-[#e7e9ef]"
+        >
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1a1b1e] text-xs font-semibold text-white">
+              M
             </span>
-          </div>
+            <span className="text-sm font-semibold tracking-[-0.02em] text-[#111318]">
+              MarkLab
+            </span>
+          </span>
+          <span className="flex items-center gap-1" aria-hidden="true">
+            <span className="h-2 w-2 rounded-full bg-[#16b33e]" />
+            <span className="h-2 w-2 rounded-full bg-[#146ef5]" />
+            <span className="h-2 w-2 rounded-full bg-[#f62a7c]" />
+          </span>
+        </Link>
 
-          {/* Center: Pill Navigation */}
-          <nav
-            aria-label="Workspace navigation"
-            className="hidden items-center gap-1.5 md:flex"
-          >
-            {tabs.map((tab) => (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={cn(
-                  "rounded-full px-5 py-2.5 text-sm font-medium transition-all",
-                  tab.active
-                    ? "bg-[#1a1b1e] text-white shadow-xs"
-                    : "bg-[#f0f1f5] text-[#4b5563] hover:bg-[#e6e8ee] hover:text-[#111318]",
-                )}
-              >
-                {tab.label}
-              </Link>
-            ))}
+        {/* Primary Navigation */}
+        <div>
+          <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-[#9ca3af]">
+            Workspace
+          </p>
+          <nav aria-label="Sidebar navigation" className="space-y-1.5">
+            {navItems.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    "flex items-center justify-between rounded-full px-4 py-2.5 text-sm font-medium transition-all",
+                    isActive
+                      ? "bg-[#1a1b1e] text-white shadow-xs"
+                      : "bg-[#f7f8fa] text-[#4b5563] hover:bg-[#eef0f4] hover:text-[#111318]",
+                  )}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <NavIcon icon={item.icon} />
+                    <span>{item.label}</span>
+                  </span>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: item.dotColor }}
+                  />
+                </Link>
+              );
+            })}
           </nav>
+        </div>
 
-          {/* Right: Status + User Pill + Sign Out */}
-          <div className="flex items-center gap-2">
-            <span
-              title="Server-verified session"
-              className="hidden h-10 items-center gap-1.5 rounded-full bg-[#f0f1f5] px-3.5 text-xs font-medium text-[#374151] sm:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#16b33e]" />
-              <span>{roleLabel}</span>
-            </span>
-
-            <div className="hidden items-center gap-2.5 rounded-full bg-white py-1 pl-1.5 pr-3 shadow-2xs ring-1 ring-black/[0.05] sm:flex">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1a1b1e] text-xs font-semibold text-white">
-                {initials}
-              </span>
-              <div className="max-w-[140px] leading-tight">
-                <p className="truncate text-xs font-medium text-[#111318]">
-                  {session.displayName}
-                </p>
-                <p className="truncate text-[10px] text-[#6b7280]">
-                  {session.email}
-                </p>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-10 rounded-full px-4 text-xs font-medium"
-              onClick={handleSignOut}
-              disabled={signingOut}
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>{signingOut ? "Signing out..." : "Sign out"}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              className="md:hidden"
-              aria-label="Open navigation"
-              onClick={() => setMobileOpen((prev) => !prev)}
-            >
-              {mobileOpen ? (
-                <X className="h-4 w-4" />
-              ) : (
-                <Menu className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-        </header>
-
-        {/* Mobile Drawer Pills */}
-        {mobileOpen ? (
-          <div className="mb-5 rounded-[20px] bg-white p-4 shadow-xs ring-1 ring-black/[0.05] md:hidden">
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#e6e8ee] pb-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#111318]">
-                  {session.displayName}
-                </p>
-                <p className="truncate text-xs text-[#6b7280]">
-                  {session.activeContextLabel}
-                </p>
-              </div>
-              <span className="rounded-full bg-[#f2f3f6] px-2.5 py-1 text-xs font-medium text-[#111318]">
-                {roleLabel}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tabs.map((tab) => (
+        {/* Role Portal Switcher (only shown if user holds multiple roles) */}
+        {portalTabs.length > 1 ? (
+          <div>
+            <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-[#9ca3af]">
+              Role Portals
+            </p>
+            <div className="space-y-1.5">
+              {portalTabs.map((tab) => (
                 <Link
                   key={tab.href}
                   href={tab.href}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    "rounded-full px-4 py-2 text-xs font-medium transition-colors",
+                    "flex items-center justify-between rounded-full px-4 py-2 text-xs font-medium transition-all",
                     tab.active
-                      ? "bg-[#1a1b1e] text-white"
-                      : "bg-[#f2f3f6] text-[#4b5563]",
+                      ? "bg-[#f2f3f6] text-[#111318] ring-1 ring-black/[0.06]"
+                      : "text-[#6b7280] hover:bg-[#f7f8fa] hover:text-[#111318]",
                   )}
                 >
-                  {tab.label}
+                  <span className="flex items-center gap-2">
+                    <NavIcon icon={tab.icon} />
+                    <span>{tab.label}</span>
+                  </span>
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: tab.dotColor }}
+                  />
                 </Link>
               ))}
             </div>
           </div>
         ) : null}
+      </div>
 
-        {/* Page Content */}
-        <main className="flex-1">{children}</main>
+      {/* Bottom Tenant & User Card */}
+      <div className="space-y-2.5 pt-4">
+        <div className="rounded-[18px] bg-[#f7f8fa] p-3.5 ring-1 ring-black/[0.04]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#111318]">
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-[#146ef5]" />
+            <span className="truncate">{session.activeContextLabel}</span>
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#6b7280]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#16b33e]" />
+            <span>Verified · {roleLabel}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 rounded-[18px] bg-[#f7f8fa] p-3 ring-1 ring-black/[0.04]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1a1b1e] text-xs font-semibold text-white">
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-[#111318]">
+              {session.displayName}
+            </p>
+            <p className="truncate text-[11px] text-[#6b7280]">
+              {session.email}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[var(--canvas)] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1340px] gap-5 rounded-[28px] bg-[var(--surface)] p-4 shadow-[0_12px_40px_rgba(17,19,24,0.06)] ring-1 ring-black/[0.04] sm:p-6">
+        {/* Left Bento Sidebar (Desktop) */}
+        <aside className="bento-card hidden w-64 shrink-0 lg:block">
+          {sidebarBody}
+        </aside>
+
+        {/* Mobile Slide-Over Sidebar */}
+        {mobileOpen ? (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-[#111318]/25 backdrop-blur-[2px]"
+              onClick={() => setMobileOpen(false)}
+            />
+            <aside className="relative z-10 m-3 w-72 max-w-[85vw] rounded-[24px] bg-white shadow-xl">
+              <div className="flex justify-end px-4 pt-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Close navigation"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="h-[calc(100%-3rem)]">{sidebarBody}</div>
+            </aside>
+          </div>
+        ) : null}
+
+        {/* Right Column: Top Pill Bar + Main Content */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex flex-wrap items-center justify-between gap-3 pb-5">
+            <div className="flex items-center gap-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                className="lg:hidden"
+                aria-label="Open navigation"
+                onClick={() => setMobileOpen(true)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+
+              {/* Top Pill Tabs */}
+              <nav
+                aria-label="Top workspace navigation"
+                className="hidden items-center gap-1.5 sm:flex"
+              >
+                {portalTabs.map((tab) => (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={cn(
+                      "rounded-full px-4 py-2 text-xs font-medium transition-all",
+                      tab.active
+                        ? "bg-[#1a1b1e] text-white shadow-xs"
+                        : "bg-white text-[#4b5563] ring-1 ring-black/[0.05] hover:bg-[#f0f1f5] hover:text-[#111318]",
+                    )}
+                  >
+                    {tab.label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="hidden h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-medium text-[#374151] ring-1 ring-black/[0.05] md:inline-flex">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#16b33e]" />
+                <span>{roleLabel}</span>
+              </span>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-9 rounded-full bg-white px-4 text-xs font-medium ring-1 ring-black/[0.05] hover:bg-[#f0f1f5]"
+                onClick={handleSignOut}
+                disabled={signingOut}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+              </Button>
+            </div>
+          </header>
+
+          <main className="flex-1">{children}</main>
+        </div>
       </div>
     </div>
   );
