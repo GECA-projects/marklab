@@ -99,6 +99,32 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Activities & distributions: readable by active users (server APIs enforce fine-grained targeting); writes server-only.
+    match /activities/{activityId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /activityDistributions/{distributionId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    // Submissions & revisions: student reads only own records, super-admin reads all; teacher reads via server APIs.
+    match /submissions/{submissionId} {
+      allow read: if isActiveUser() && (
+        resource.data.studentId == request.auth.uid || isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /submissionRevisions/{revisionId} {
+      allow read: if isActiveUser() && (
+        resource.data.studentId == request.auth.uid || isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

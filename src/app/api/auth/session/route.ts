@@ -75,18 +75,6 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const cookieStore = await cookies();
-  const existingCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-
-  if (existingCookie) {
-    try {
-      const adminAuth = getAdminAuth();
-      const decoded = await adminAuth.verifySessionCookie(existingCookie);
-      await adminAuth.revokeRefreshTokens(decoded.uid);
-    } catch {
-      // Clear cookie even if session token is already expired/invalid.
-    }
-  }
-
   cookieStore.delete(SESSION_COOKIE_NAME);
   return NextResponse.json({ ok: true });
 }

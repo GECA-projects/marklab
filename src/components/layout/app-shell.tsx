@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   Building2,
   ClipboardCheck,
+  FileCheck2,
   FileSpreadsheet,
   GitBranch,
   GraduationCap,
@@ -31,6 +32,8 @@ type NavIconType =
   | "allocations"
   | "onboarding"
   | "roster"
+  | "activities"
+  | "work"
   | "teacher"
   | "student";
 
@@ -60,6 +63,10 @@ function NavIcon({ icon }: { icon: NavIconType }) {
       return <ClipboardCheck className="h-4 w-4" />;
     case "roster":
       return <FileSpreadsheet className="h-4 w-4" />;
+    case "activities":
+      return <ClipboardCheck className="h-4 w-4" />;
+    case "work":
+      return <FileCheck2 className="h-4 w-4" />;
     case "teacher":
       return <BookOpenCheck className="h-4 w-4" />;
     case "student":
@@ -126,6 +133,12 @@ export function AppShell({
         dotColor: "#146ef5",
       },
       {
+        href: "/teacher/activities",
+        label: "Assignments & Practicals",
+        icon: "activities",
+        dotColor: "#f62a7c",
+      },
+      {
         href: "/teacher/roster",
         label: "Student Roster",
         icon: "roster",
@@ -141,12 +154,20 @@ export function AppShell({
       });
     }
   } else if (activePortal === "student") {
-    navItems.push({
-      href: "/student",
-      label: "Student Workspace",
-      icon: "student",
-      dotColor: "#f62a7c",
-    });
+    navItems.push(
+      {
+        href: "/student",
+        label: "Student Workspace",
+        icon: "student",
+        dotColor: "#f62a7c",
+      },
+      {
+        href: "/student/work",
+        label: "My Work & PDFs",
+        icon: "work",
+        dotColor: "#16b33e",
+      },
+    );
   }
 
   const portalTabs: Array<{
@@ -188,12 +209,12 @@ export function AppShell({
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/session", { method: "DELETE" });
       try {
         await signOut(getFirebaseClientAuth());
       } catch {
         // Ignore if Firebase client state is already cleared.
       }
+      await fetch("/api/auth/session", { method: "DELETE" });
       router.push("/login");
       router.refresh();
     } finally {
@@ -394,12 +415,16 @@ export function AppShell({
                 aria-label="Top workspace navigation"
                 className="hidden items-center gap-1.5 sm:flex"
               >
-                {(activePortal === "admin" || activePortal === "teacher"
+                {(activePortal === "admin" ||
+                activePortal === "teacher" ||
+                activePortal === "student"
                   ? navItems
                   : portalTabs
                 ).map((item) => {
                   const isActive =
-                    activePortal === "admin" || activePortal === "teacher"
+                    activePortal === "admin" ||
+                    activePortal === "teacher" ||
+                    activePortal === "student"
                       ? pathname === item.href
                       : pathname.startsWith(item.href);
                     return (

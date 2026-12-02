@@ -169,6 +169,92 @@ export interface ApprovedStudentRosterEntry {
   updatedAt: string;
 }
 
+export type ActivityType = "theory" | "practical";
+
+export type AssignmentPurpose =
+  | "Regular"
+  | "TA-related"
+  | "Attendance-related"
+  | "Detention-related"
+  | "Other";
+
+export interface Activity {
+  id: string;
+  tenantId: string;
+  departmentId: string;
+  academicSessionId: string;
+  classId: string;
+  subjectOfferingId: string;
+  type: ActivityType;
+  title: string;
+  instructions: string;
+  purpose?: AssignmentPurpose;
+  practicalNumber?: number;
+  requiresLabVerification?: boolean;
+  attachmentPathname?: string;
+  attachmentFileName?: string;
+  attachmentSizeBytes?: number;
+  createdByUid: string;
+  status: EntityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActivityDistribution {
+  id: string;
+  activityId: string;
+  tenantId: string;
+  departmentId: string;
+  subjectOfferingId: string;
+  classId: string;
+  audienceType: "class" | "students" | "batch";
+  batchId?: string;
+  targetStudentIds?: string[];
+  labDate?: string;
+  dueAt: string;
+  status: EntityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SubmissionStatus =
+  | "submitted"
+  | "needs_correction"
+  | "resubmitted"
+  | "completed";
+
+export interface Submission {
+  id: string;
+  activityId: string;
+  distributionId: string;
+  tenantId: string;
+  departmentId: string;
+  subjectOfferingId: string;
+  classId: string;
+  batchId?: string;
+  activityType: ActivityType;
+  studentId: string;
+  latestRevisionId: string;
+  latestRevisionNumber: number;
+  status: SubmissionStatus;
+  submittedAt: string;
+  updatedAt: string;
+}
+
+export interface SubmissionRevision {
+  id: string;
+  submissionId: string;
+  activityId: string;
+  distributionId: string;
+  studentId: string;
+  revisionNumber: number;
+  fileName: string;
+  fileSizeBytes: number;
+  blobPathname: string;
+  uploadedAt: string;
+  uploadedByUid: string;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;

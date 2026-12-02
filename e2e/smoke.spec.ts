@@ -266,5 +266,129 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/unauthorized/);
     await assertCleanRuntime(page, watchers);
+
+    await page.goto("/teacher");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("Phase 3 golden path: publish batch practical + targeted theory, student PDF upload, cross-student isolation", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const password = getDemoPassword();
+    const watchers = attachRuntimeWatchers(page);
+    const suffix = Date.now().toString().slice(-4);
+    const practicalTitle = `OOP Lab ${suffix}`;
+    const theoryTitle = `Targeted Theory ${suffix}`;
+
+    // 1. Practical teacher publishes 1 master practical with different deadlines for Batch A & B
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/activities");
+    await expect(
+      page.getByRole("heading", { name: "Assignments & Practicals" }),
+    ).toBeVisible();
+
+    await page.getByLabel("Practical Aim / Title").fill(practicalTitle);
+    await page
+      .getByLabel("Master Instructions")
+      .fill("Write a C++ program for operator overloading and upload PDF.");
+    await page.getByLabel("Batch A Deadline").fill("2026-12-10");
+    await page.getByLabel("Batch B Deadline").fill("2026-12-18");
+    await page
+      .getByRole("button", { name: "Publish Master Practical" })
+      .click();
+    await expect(page.getByText("Published successfully.")).toBeVisible();
+    await expect(page.getByText(practicalTitle)).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 2. Theory teacher publishes a theory assignment targeted ONLY to Student A (bt25f06f001)
+    await signInThroughUi(page, "teacher.theory@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/activities");
+    await page.getByLabel("Assignment Title").fill(theoryTitle);
+    await page
+      .getByLabel("Instructions")
+      .fill("Targeted theory assignment for Aarav Patil only.");
+    await page.getByRole("button", { name: "Specific Student(s)" }).click();
+    await page.getByLabel(/Aarav Patil/i).check();
+    await page
+      .getByRole("button", { name: "Publish Theory Assignment" })
+      .click();
+    await expect(page.getByText("Published successfully.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 3. Student A logs in -> sees Batch A deadline (2026-12-10) + targeted theory, uploads a PDF
+    await signInThroughUi(page, "bt25f06f001@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const practicalCard = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await expect(practicalCard).toBeVisible();
+    await expect(practicalCard.getByText("Deadline: 2026-12-10")).toBeVisible();
+    await expect(practicalCard.getByText("Deadline: 2026-12-18")).toHaveCount(0);
+    await expect(page.getByText(theoryTitle)).toBeVisible();
+
+    // Upload real PDF bytes to the Master Practical card
+    await practicalCard.locator('input[type="file"]').setInputFiles({
+      name: `oop-lab-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%MarkLab E2E Student PDF\n", "utf8"),
+    });
+    await practicalCard.getByRole("button", { name: "Upload PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #1\)/),
+    ).toBeVisible();
+
+    await page.reload();
+    const openPdfLink = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle })
+      .getByRole("link", { name: "Open PDF" });
+    await expect(openPdfLink).toBeVisible();
+    const pdfHref = await openPdfLink.getAttribute("href");
+    expect(pdfHref).toBeTruthy();
+
+    const ownPdfRes = await page.request.get(pdfHref!);
+    expect(ownPdfRes.status()).toBe(200);
+    expect(ownPdfRes.headers()["content-type"]).toContain("application/pdf");
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 4. Student B logs in -> sees Batch B deadline (2026-12-18), NOT targeted theory, and gets 403 on Student A's PDF
+    await signInThroughUi(page, "bt25f06f002@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const practicalCardB = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await expect(practicalCardB).toBeVisible();
+    await expect(practicalCardB.getByText("Deadline: 2026-12-18")).toBeVisible();
+    await expect(practicalCardB.getByText("Deadline: 2026-12-10")).toHaveCount(0);
+    await expect(page.getByText(theoryTitle)).toHaveCount(0);
+
+    const otherPdfRes = await page.request.get(pdfHref!);
+    expect(otherPdfRes.status()).toBe(403);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 5. Practical teacher logs in -> sees Student A's submission and can open the PDF
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/activities");
+    await expect(page.getByText(`oop-lab-${suffix}.pdf`).first()).toBeVisible();
+    const teacherPdfRes = await page.request.get(pdfHref!);
+    expect(teacherPdfRes.status()).toBe(200);
+    expect(teacherPdfRes.headers()["content-type"]).toContain("application/pdf");
+
+    await assertCleanRuntime(page, watchers);
   });
 });

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   BookOpen,
@@ -209,16 +210,27 @@ async function StudentWorkspaceContent() {
                     Assigned Work &amp; Practical Index
                   </h2>
                   <p className="text-xs text-[#6b7280]">
-                    PDF submissions and practical index tracking arrive in Phases 3–4
+                    Submit PDFs and track batch deadlines in My Work &amp; PDFs
                   </p>
                 </div>
               </div>
               <Badge variant="success">Active</Badge>
             </div>
-            <EmptyState
-              title="No assignments or practicals published yet"
-              description="Once faculty publish theory assignments and batch practicals in Phase 3, they will appear here with your batch deadlines."
-            />
+            <div className="rounded-[18px] bg-[#f7f8fa] p-5 ring-1 ring-black/[0.04]">
+              <p className="text-sm font-medium text-[#111318]">
+                Ready to view and upload PDF submissions
+              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">
+                Open your coursework board to view published theory assignments and batch-specific practical journals.
+              </p>
+              <Link
+                href="/student/work"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-4 py-2 text-xs font-medium text-white hover:bg-[#2d2f34]"
+              >
+                Open My Work &amp; PDFs
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

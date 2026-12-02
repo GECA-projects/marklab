@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   BookOpenCheck,
@@ -45,10 +46,16 @@ async function TeacherWorkspaceContent() {
               Only subject offerings and batch scopes allocated to you appear here.
             </p>
           </div>
-          <span className="inline-flex items-center rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
-            {scopedOfferings.length} Assigned Offering
-            {scopedOfferings.length === 1 ? "" : "s"}
-          </span>
+          <Link
+            href="/teacher/activities"
+            className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#2d2f34]"
+          >
+            <span>
+              {scopedOfferings.length} Assigned Offering
+              {scopedOfferings.length === 1 ? "" : "s"} · Publish Work
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         {/* 3 KPI Scope Cards */}
