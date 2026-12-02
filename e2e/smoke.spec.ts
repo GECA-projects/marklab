@@ -149,7 +149,7 @@ test.describe("Phase 1 E2E & Next.js dev verification", () => {
     await expect(
       page.getByRole("heading", { name: "Student Workspace" }),
     ).toBeVisible();
-    await expect(page.getByText("SY IT")).toBeVisible();
+    await expect(page.getByText("SY IT").first()).toBeVisible();
     await assertCleanRuntime(page, watchers);
 
     await page.goto("/teacher");

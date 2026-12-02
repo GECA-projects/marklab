@@ -1,15 +1,15 @@
 import { Suspense } from "react";
-import { BookOpenCheck, CalendarClock } from "lucide-react";
-import { AppShell } from "@/components/layout/app-shell";
-import { EmptyState, LoadingState } from "@/components/feedback/state-views";
-import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ArrowUpRight,
+  BookOpenCheck,
+  Building2,
+  CalendarClock,
+  Layers,
+} from "lucide-react";
+import { EmptyState, LoadingState } from "@/components/feedback/state-views";
+import { AppShell } from "@/components/layout/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { IconBadge } from "@/components/ui/icon-badge";
 import { requireServerRole } from "@/lib/auth/session";
 
 async function TeacherWorkspaceContent() {
@@ -18,49 +18,150 @@ async function TeacherWorkspaceContent() {
     (m) => m.roles.includes("teacher") || m.roles.includes("hod"),
   );
 
+  const primary = teacherMemberships[0];
+  const years = Array.from(
+    new Set(teacherMemberships.flatMap((m) => m.yearLevels ?? [])),
+  );
+
   return (
     <AppShell session={session} activePortal="teacher">
-      <div className="space-y-6">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-[28px] font-medium tracking-[-0.025em] text-[#111318] sm:text-[32px]">
               Faculty Workspace
             </h1>
-            <p className="text-sm text-slate-600">
-              Scoped to your verified department, year groups, and batch allocations.
+            <p className="mt-0.5 text-sm text-[#6b7280]">
+              Scoped strictly to your assigned department, year groups, and batches.
             </p>
           </div>
-          <Badge variant="navy">Phase 1 · Role Shell</Badge>
+          <span className="inline-flex items-center rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
+            Phase 1 · Faculty Scope
+          </span>
         </div>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-4 w-4 text-[#1e3a5f]" />
-              <CardTitle>Your Department &amp; Year Scope</CardTitle>
+        {/* 3 KPI Scope Cards */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="green">
+                  <Building2 className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Department
+                  <br />
+                  Scope
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
             </div>
-            <CardDescription>
-              Teaching allocations and subject offerings will be configured in Phase 2.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            <div className="mt-5">
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
+                {primary?.departmentShortCode ?? "IT"}
+              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">
+                {primary?.departmentName ?? "Information Technology"}
+              </p>
+            </div>
+          </div>
+
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="blue">
+                  <Layers className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Assigned
+                  <br />
+                  Year Groups
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+            <div className="mt-5">
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
+                {years.length > 0 ? years.join(", ") : "Pending"}
+              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">
+                {primary?.classLabel ?? "Configured in Phase 2 allocations"}
+              </p>
+            </div>
+          </div>
+
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="pink">
+                  <BookOpenCheck className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Batch
+                  <br />
+                  Coverage
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+            <div className="mt-5">
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#111318]">
+                {primary?.batchLabel ?? "All Assigned"}
+              </p>
+              <p className="mt-1 text-xs text-[#6b7280]">
+                Subject-wise theory &amp; practical split in Phase 2
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Detail Cards */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="bento-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-medium text-[#111318]">
+                  Verified Faculty Memberships
+                </h2>
+                <p className="text-xs text-[#6b7280]">
+                  Active institutional roles attached to your account
+                </p>
+              </div>
+            </div>
             {teacherMemberships.length === 0 ? (
               <EmptyState
                 title="No faculty membership active"
                 description="Ask your department administrator to assign your faculty membership."
               />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-3">
                 {teacherMemberships.map((m) => (
                   <div
                     key={m.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+                    className="rounded-[16px] bg-[#f7f8fa] p-4 ring-1 ring-black/[0.04]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-sm font-medium text-[#111318]">
+                        {m.tenantShortCode ?? m.tenantId} ·{" "}
                         {m.departmentName ?? m.departmentId}
                       </p>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1.5">
                         {m.roles.map((role) => (
                           <Badge key={role} variant="indigo">
                             {role.toUpperCase()}
@@ -68,62 +169,47 @@ async function TeacherWorkspaceContent() {
                         ))}
                       </div>
                     </div>
-                    <dl className="mt-3 space-y-1 text-xs text-slate-600">
-                      <div className="flex justify-between">
-                        <dt>Institution</dt>
-                        <dd className="font-medium text-slate-800">
-                          {m.tenantShortCode ?? m.tenantId}
-                        </dd>
-                      </div>
-                      {m.yearLevels && m.yearLevels.length > 0 ? (
-                        <div className="flex justify-between">
-                          <dt>Assigned Years</dt>
-                          <dd className="font-medium text-slate-800">
-                            {m.yearLevels.join(", ")}
-                          </dd>
-                        </div>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#6b7280]">
+                      {m.yearLevels?.length ? (
+                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                          Years: {m.yearLevels.join(", ")}
+                        </span>
                       ) : null}
                       {m.classLabel ? (
-                        <div className="flex justify-between">
-                          <dt>Class Scope</dt>
-                          <dd className="font-medium text-slate-800">
-                            {m.classLabel}
-                          </dd>
-                        </div>
+                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                          Classes: {m.classLabel}
+                        </span>
                       ) : null}
                       {m.batchLabel ? (
-                        <div className="flex justify-between">
-                          <dt>Batch Scope</dt>
-                          <dd className="font-medium text-slate-800">
-                            {m.batchLabel}
-                          </dd>
-                        </div>
+                        <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-black/[0.05]">
+                          Batches: {m.batchLabel}
+                        </span>
                       ) : null}
-                    </dl>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-[#1e3a5f]" />
-              <CardTitle>Theory Assignments &amp; Practical Journals</CardTitle>
+          <div className="bento-card p-6">
+            <div className="mb-4 flex items-center gap-2.5">
+              <CalendarClock className="h-4 w-4 text-[#146ef5]" />
+              <div>
+                <h2 className="text-base font-medium text-[#111318]">
+                  Theory Assignments &amp; Practical Journals
+                </h2>
+                <p className="text-xs text-[#6b7280]">
+                  Publishing, PDF review, and My Signature unlock in Phases 3–4
+                </p>
+              </div>
             </div>
-            <CardDescription>
-              Publishing, PDF review, and signature setup arrive in Phases 3 and 4.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
             <EmptyState
               title="Ready for Phase 2 & 3 setup"
               description="Once subject offerings and allocations are configured in Phase 2, your assigned classes and batch practicals will appear here."
             />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     </AppShell>
   );

@@ -9,8 +9,8 @@ export function LoadingState({
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#1e3a5f]" />
-        <p className="mt-3 text-sm font-medium text-slate-700">{label}</p>
+        <Loader2 className="h-6 w-6 animate-spin text-[#146ef5]" />
+        <p className="mt-3 text-sm font-medium text-[#374151]">{label}</p>
       </CardContent>
     </Card>
   );
@@ -24,15 +24,15 @@ export function EmptyState({
   description: string;
 }) {
   return (
-    <Card className="border-dashed bg-slate-50/60">
-      <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-          <Inbox className="h-5 w-5" />
-        </div>
-        <h4 className="mt-3 text-sm font-semibold text-slate-900">{title}</h4>
-        <p className="mt-1 max-w-md text-sm text-slate-600">{description}</p>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col items-center justify-center rounded-[18px] border border-dashed border-[#e2e5ec] bg-[#f7f8fa]/70 px-6 py-10 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#6b7280] shadow-2xs ring-1 ring-black/[0.04]">
+        <Inbox className="h-5 w-5" />
+      </div>
+      <h4 className="mt-3 text-sm font-medium text-[#111318]">{title}</h4>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-[#6b7280]">
+        {description}
+      </p>
+    </div>
   );
 }
 
@@ -48,7 +48,7 @@ export function ErrorState({
       <CardContent className="flex items-start gap-3 py-5">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
         <div>
-          <h4 className="text-sm font-semibold text-red-900">{title}</h4>
+          <h4 className="text-sm font-medium text-red-900">{title}</h4>
           <p className="mt-1 text-sm text-red-800">{description}</p>
         </div>
       </CardContent>

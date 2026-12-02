@@ -1,18 +1,26 @@
 import { Suspense } from "react";
-import { Building2, Layers, Users } from "lucide-react";
-import { AppShell } from "@/components/layout/app-shell";
-import { EmptyState, LoadingState } from "@/components/feedback/state-views";
-import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ArrowUpRight,
+  Building2,
+  Layers,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { MembershipDonut } from "@/components/dashboard/membership-donut";
+import { EmptyState, LoadingState } from "@/components/feedback/state-views";
+import { AppShell } from "@/components/layout/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { IconBadge } from "@/components/ui/icon-badge";
 import { requireServerRole } from "@/lib/auth/session";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { Department, Membership, Tenant, UserProfile } from "@/types/domain";
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
 
 async function AdminOverviewContent() {
   const session = await requireServerRole(["admin"]);
@@ -32,175 +40,328 @@ async function AdminOverviewContent() {
   const departments = departmentsSnap.docs.map(
     (d) => ({ id: d.id, ...d.data() }) as Department,
   );
-  const usersMap = new Map(
-    usersSnap.docs.map((d) => [d.id, d.data() as UserProfile]),
-  );
+  const users = usersSnap.docs.map((d) => d.data() as UserProfile);
+  const usersMap = new Map(users.map((u) => [u.uid, u]));
   const memberships = membershipsSnap.docs.map(
     (d) => ({ id: d.id, ...d.data() }) as Membership,
   );
 
+  const facultyCount = memberships.filter(
+    (m) => m.roles.includes("teacher") || m.roles.includes("hod"),
+  ).length;
+  const studentCount = memberships.filter((m) =>
+    m.roles.includes("student"),
+  ).length;
+  const paCount = memberships.filter((m) => m.roles.includes("pa")).length;
+  const activeUsersCount = users.filter((u) => u.status === "active").length;
+
+  const avatarUsers = users.slice(0, 3);
+
   return (
     <AppShell session={session} activePortal="admin">
-      <div className="space-y-6">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-5">
+        {/* Page Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-[28px] font-medium tracking-[-0.025em] text-[#111318] sm:text-[32px]">
               Platform Administration
             </h1>
-            <p className="text-sm text-slate-600">
-              Phase 1 tenant skeleton and verified membership roster.
+            <p className="mt-0.5 text-sm text-[#6b7280]">
+              Live GECA IT tenant foundation and verified role memberships.
             </p>
           </div>
-          <Badge variant="indigo">Phase 1 · Tenant Foundation</Badge>
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
+            <span>Phase 1 · Live Firestore</span>
+          </span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-600">
-                Institutions
-              </CardTitle>
-              <Building2 className="h-4 w-4 text-[#1e3a5f]" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-semibold text-slate-900">
+        {/* Top 3 KPI Bento Row */}
+        <div className="grid gap-4 md:grid-cols-3">
+          {/* Card 1: Green */}
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="green">
+                  <Building2 className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Active
+                  <br />
+                  Institutions
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-baseline gap-2">
+              <span className="text-[38px] font-medium leading-none tracking-[-0.03em] tabular-nums text-[#111318]">
                 {tenants.length}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Seeded active tenant records
-              </p>
-            </CardContent>
-          </Card>
+              </span>
+              <span className="text-xs font-medium text-[#16b33e]">
+                {departments.length} dept
+              </span>
+            </div>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-600">
-                Departments
-              </CardTitle>
-              <Layers className="h-4 w-4 text-[#1e3a5f]" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-semibold text-slate-900">
-                {departments.length}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Data-driven department scopes
-              </p>
-            </CardContent>
-          </Card>
+            <div className="mt-5 flex items-center justify-between border-t border-[#f0f1f5] pt-3.5 text-xs text-[#6b7280]">
+              <span>Data-driven tenant scope</span>
+              <span className="rounded-full border border-[#e6e8ee] bg-white px-3 py-1 font-medium text-[#111318]">
+                {tenants[0]?.shortCode ?? "GECA"}
+              </span>
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-600">
-                Active Users
-              </CardTitle>
-              <Users className="h-4 w-4 text-[#1e3a5f]" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-semibold text-slate-900">
-                {usersSnap.size}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Provisioned Firebase + Firestore accounts
-              </p>
-            </CardContent>
-          </Card>
+          {/* Card 2: Blue */}
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="blue">
+                  <Layers className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Active
+                  <br />
+                  Memberships
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-baseline gap-2">
+              <span className="text-[38px] font-medium leading-none tracking-[-0.03em] tabular-nums text-[#111318]">
+                {memberships.length}
+              </span>
+              <span className="text-xs font-medium text-[#146ef5]">
+                Verified
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between border-t border-[#f0f1f5] pt-3.5 text-xs text-[#6b7280]">
+              <span>Server-checked on every request</span>
+              <span className="rounded-full border border-[#e6e8ee] bg-white px-3 py-1 font-medium text-[#111318]">
+                RBAC On
+              </span>
+            </div>
+          </div>
+
+          {/* Card 3: Pink */}
+          <div className="bento-card flex flex-col justify-between p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge tone="pink">
+                  <Users className="h-4 w-4" />
+                </IconBadge>
+                <div className="text-sm font-medium leading-tight text-[#111318]">
+                  Provisioned
+                  <br />
+                  Accounts
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-baseline gap-2">
+              <span className="text-[38px] font-medium leading-none tracking-[-0.03em] tabular-nums text-[#111318]">
+                {activeUsersCount}
+              </span>
+              <span className="text-xs font-medium text-[#f62a7c]">
+                Firebase Auth
+              </span>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between border-t border-[#f0f1f5] pt-3.5 text-xs text-[#6b7280]">
+              <span>Seeded demo roster</span>
+              <div className="flex -space-x-2">
+                {avatarUsers.map((u, idx) => (
+                  <span
+                    key={u.uid}
+                    title={u.displayName}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold text-white ${
+                      idx === 0
+                        ? "bg-[#1a1b1e]"
+                        : idx === 1
+                          ? "bg-[#146ef5]"
+                          : "bg-[#f62a7c]"
+                    }`}
+                  >
+                    {getInitials(u.displayName)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Seeded Tenant &amp; Department</CardTitle>
-              <CardDescription>
-                College and department management UI will be added in Phase 2.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+        {/* Bottom Bento Row */}
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* Membership Distribution Donut (4 cols) */}
+          <div className="bento-card p-6 lg:col-span-5">
+            <div className="flex items-center justify-between pb-4">
+              <div>
+                <h2 className="text-base font-medium tracking-[-0.015em] text-[#111318]">
+                  Role Distribution
+                </h2>
+                <p className="text-xs text-[#6b7280]">
+                  Computed from live Firestore memberships
+                </p>
+              </div>
+              <span className="inline-flex h-8 items-center rounded-full bg-[#f2f3f6] px-3 text-xs font-medium text-[#374151]">
+                {departments[0]?.shortCode ?? "IT"}
+              </span>
+            </div>
+
+            <MembershipDonut
+              total={memberships.length}
+              centerLabel="memberships"
+              segments={[
+                {
+                  label: "Faculty & HOD",
+                  count: facultyCount,
+                  color: "#16b33e",
+                  hatchClass: "hatch-green",
+                },
+                {
+                  label: "Students",
+                  count: studentCount,
+                  color: "#146ef5",
+                  hatchClass: "hatch-blue",
+                },
+                {
+                  label: "Delegated PA",
+                  count: paCount,
+                  color: "#f62a7c",
+                  hatchClass: "hatch-pink",
+                },
+              ]}
+            />
+          </div>
+
+          {/* Seeded Directory & Tenant Structure (7 cols) */}
+          <div className="bento-card flex flex-col justify-between p-6 lg:col-span-7">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                <div>
+                  <h2 className="text-base font-medium tracking-[-0.015em] text-[#111318]">
+                    Institution &amp; Account Roster
+                  </h2>
+                  <p className="text-xs text-[#6b7280]">
+                    Phase 2 adds no-code creation for classes, batches, and allocations.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16b33e]/10 px-3 py-1 text-xs font-medium text-[#128a30]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Firestore Rules Active
+                </span>
+              </div>
+
+              {/* Tenant Card Strip */}
               {tenants.length === 0 ? (
                 <EmptyState
                   title="No tenants found"
-                  description="Run the Phase 1 seed script to initialize the GECA tenant."
+                  description="Run npm run seed to initialize GECA and the IT department."
                 />
               ) : (
-                tenants.map((tenant) => (
-                  <div
-                    key={tenant.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          {tenant.name}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          Code: {tenant.shortCode} · ID: {tenant.id}
-                        </p>
+                <div className="mb-4 space-y-2.5">
+                  {tenants.map((tenant) => (
+                    <div
+                      key={tenant.id}
+                      className="rounded-[16px] bg-[#f7f8fa] p-4 ring-1 ring-black/[0.04]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-[#111318]">
+                            {tenant.name}
+                          </p>
+                          <p className="text-xs text-[#6b7280]">
+                            Tenant ID: <span className="font-mono">{tenant.id}</span> · Code:{" "}
+                            {tenant.shortCode}
+                          </p>
+                        </div>
+                        <Badge variant="success">{tenant.status}</Badge>
                       </div>
-                      <Badge variant="success">{tenant.status}</Badge>
-                    </div>
-                    <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-2.5">
-                      {departments
-                        .filter((d) => d.tenantId === tenant.id)
-                        .map((dept) => (
-                          <div
-                            key={dept.id}
-                            className="flex items-center justify-between text-xs text-slate-700"
-                          >
-                            <span>
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e6e8ee] pt-3">
+                        {departments
+                          .filter((d) => d.tenantId === tenant.id)
+                          .map((dept) => (
+                            <span
+                              key={dept.id}
+                              className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-[#111318] ring-1 ring-black/[0.06]"
+                            >
+                              <span className="h-2 w-2 rounded-full bg-[#146ef5]" />
                               {dept.name} ({dept.shortCode})
+                              {dept.emailDeptCode ? (
+                                <span className="font-mono text-[#6b7280]">
+                                  · {dept.emailDeptCode}
+                                </span>
+                              ) : null}
                             </span>
-                            {dept.emailDeptCode ? (
-                              <span className="font-mono text-slate-500">
-                                roll code: {dept.emailDeptCode}
-                              </span>
-                            ) : null}
-                          </div>
-                        ))}
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Active Memberships</CardTitle>
-              <CardDescription>
-                Server-verified role assignments enforced on every request.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              {/* Roster List */}
               {memberships.length === 0 ? (
                 <EmptyState
                   title="No memberships found"
-                  description="Run npm run seed after configuring Firebase Admin credentials."
+                  description="Run npm run seed to provision demo admin, faculty, and student accounts."
                 />
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#f0f1f5]">
                   {memberships.map((m) => {
                     const user = usersMap.get(m.userId);
                     return (
                       <div
                         key={m.id}
-                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">
-                            {user?.displayName ?? m.userId}
-                          </p>
-                          <p className="truncate text-xs text-slate-500">
-                            {user?.email ?? "—"}
-                            {m.classLabel ? ` · ${m.classLabel}` : ""}
-                            {m.batchLabel ? ` · ${m.batchLabel}` : ""}
-                          </p>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f2f3f6] text-xs font-semibold text-[#111318]">
+                            {getInitials(user?.displayName ?? m.userId)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#111318]">
+                              {user?.displayName ?? m.userId}
+                            </p>
+                            <p className="truncate text-xs text-[#6b7280]">
+                              {user?.email ?? "—"}
+                              {m.classLabel ? ` · ${m.classLabel}` : ""}
+                              {m.batchLabel ? ` · ${m.batchLabel}` : ""}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex shrink-0 flex-wrap gap-1">
+
+                        <div className="flex shrink-0 flex-wrap gap-1.5">
                           {user?.isSuperAdmin ? (
                             <Badge variant="navy">super-admin</Badge>
                           ) : null}
                           {m.roles.map((r) => (
-                            <Badge key={r} variant="default">
+                            <Badge
+                              key={r}
+                              variant={
+                                r === "student"
+                                  ? "indigo"
+                                  : r === "teacher" || r === "hod"
+                                    ? "success"
+                                    : "pink"
+                              }
+                            >
                               {r}
                             </Badge>
                           ))}
@@ -210,8 +371,8 @@ async function AdminOverviewContent() {
                   })}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
     </AppShell>

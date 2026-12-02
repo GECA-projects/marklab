@@ -15,15 +15,12 @@ async function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--background)] px-4 py-12">
-      <div className="mb-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#1e3a5f]">
-          GECA · Academic Portal
-        </p>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--canvas)] px-4 py-12">
+      <div className="flex w-full max-w-[960px] flex-col items-center justify-center rounded-[28px] bg-[var(--surface)] px-5 py-12 shadow-[0_12px_40px_rgba(17,19,24,0.06)] ring-1 ring-black/[0.04] sm:py-16">
+        <Suspense fallback={<LoadingState label="Preparing sign-in..." />}>
+          <LoginContent />
+        </Suspense>
       </div>
-      <Suspense fallback={<LoadingState label="Preparing sign-in..." />}>
-        <LoginContent />
-      </Suspense>
     </div>
   );
 }

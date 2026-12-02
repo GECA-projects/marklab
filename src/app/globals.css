@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --canvas: #eaedf1;
+  --surface: #f7f8fa;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #e2e8f0;
-  --primary: #1e3a5f;
-  --primary-hover: #172e4d;
+  --card-foreground: #111318;
+  --foreground: #111318;
+  --muted: #f2f3f6;
+  --muted-foreground: #6b7280;
+  --border: #e6e8ee;
+  --primary: #1a1b1e;
+  --primary-hover: #2c2e33;
   --primary-foreground: #ffffff;
-  --accent: #eef2ff;
-  --accent-foreground: #1e3a8a;
-  --destructive: #b91c1c;
-  --destructive-foreground: #ffffff;
-  --ring: #1e40af;
+  --ring: #146ef5;
+
+  --accent-green: #16b33e;
+  --accent-blue: #146ef5;
+  --accent-pink: #f62a7c;
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-background: var(--canvas);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -28,20 +29,59 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 html,
 body {
-  background-color: var(--background);
+  background-color: var(--canvas);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Smooth crisp scrollbars without visual clutter */
 * {
   border-color: var(--border);
+}
+
+.bento-card {
+  background: #ffffff;
+  border-radius: 22px;
+  border: 1px solid rgba(17, 19, 24, 0.045);
+  box-shadow:
+    0 1px 2px rgba(17, 19, 24, 0.03),
+    0 8px 24px rgba(17, 19, 24, 0.025);
+}
+
+.hatch-pink {
+  background-color: #f62a7c;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 255, 255, 0.32) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+.hatch-blue {
+  background-color: #146ef5;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 255, 255, 0.32) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+.hatch-green {
+  background-color: #16b33e;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 255, 255, 0.32) 3px,
+    transparent 3px,
+    transparent 7px
+  );
 }
