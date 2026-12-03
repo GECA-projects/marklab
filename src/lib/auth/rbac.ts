@@ -53,7 +53,7 @@ export function getRoleHomePath(role: PrimaryPortalRole): string {
     case "student":
       return "/student";
     case "pa":
-      return "/unauthorized";
+      return "/pa";
   }
 }
 
@@ -66,7 +66,7 @@ export function hasAnyRole(
 
 export function canAccessPortalRoute(
   userRoles: readonly WorkspaceRole[],
-  portal: "admin" | "teacher" | "student",
+  portal: "admin" | "teacher" | "student" | "pa",
 ): boolean {
   if (portal === "admin") {
     return userRoles.includes("admin");
@@ -76,6 +76,9 @@ export function canAccessPortalRoute(
   }
   if (portal === "student") {
     return userRoles.includes("student");
+  }
+  if (portal === "pa") {
+    return userRoles.includes("pa");
   }
   return false;
 }

@@ -42,11 +42,15 @@ function statusBadge(item: TeacherEvaluationQueueItem) {
 
 export function EvaluationsManager({
   context,
+  initialView = "queue",
+  initialIndexKey = "",
 }: {
   context: TeacherEvaluationContext;
+  initialView?: "queue" | "index";
+  initialIndexKey?: string;
 }) {
   const router = useRouter();
-  const [view, setView] = React.useState<"queue" | "index">("queue");
+  const [view, setView] = React.useState<"queue" | "index">(initialView);
   const [statusFilter, setStatusFilter] = React.useState<
     "pending" | "needs_correction" | "completed" | "all"
   >("pending");
@@ -66,9 +70,14 @@ export function EvaluationsManager({
   } | null>(null);
 
   const [selectedIndexKey, setSelectedIndexKey] = React.useState<string>(
-    context.practicalIndexes[0]
-      ? `${context.practicalIndexes[0].subjectOfferingId}:${context.practicalIndexes[0].studentId}`
-      : "",
+    initialIndexKey &&
+      context.practicalIndexes.some(
+        (i) => `${i.subjectOfferingId}:${i.studentId}` === initialIndexKey,
+      )
+      ? initialIndexKey
+      : context.practicalIndexes[0]
+        ? `${context.practicalIndexes[0].subjectOfferingId}:${context.practicalIndexes[0].studentId}`
+        : "",
   );
 
   const hasPracticalAllocation = context.offerings.some(

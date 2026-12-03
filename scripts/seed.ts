@@ -72,6 +72,18 @@ function buildDemoAccounts(superAdminEmail: string): SeedAccount[] {
       },
     },
     {
+      key: "pa_it",
+      email: "pa.it@geca.ac.in",
+      displayName: "Meena Kulkarni (Demo PA)",
+      isSuperAdmin: false,
+      membership: {
+        id: "geca_it_pa",
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["pa"],
+      },
+    },
+    {
       key: "teacher_theory",
       email: "teacher.theory@geca.ac.in",
       displayName: "Prof. A. Kulkarni (Demo Teacher)",

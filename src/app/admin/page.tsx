@@ -3,7 +3,8 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Building2,
-  Layers,
+  ClipboardCheck,
+  FileCheck2,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -13,8 +14,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { IconBadge } from "@/components/ui/icon-badge";
 import { requireServerRole } from "@/lib/auth/session";
-import { getAdminDb } from "@/lib/firebase/admin";
-import type { Department, Membership, Tenant, UserProfile } from "@/types/domain";
+import { loadAdminOverviewMetrics } from "@/lib/data/certification-store";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -25,36 +25,14 @@ function getInitials(name: string): string {
 
 async function AdminOverviewContent() {
   const session = await requireServerRole(["admin"]);
-  const db = getAdminDb();
+  const { tenants, departments, users, memberships, counts } =
+    await loadAdminOverviewMetrics();
 
-  const [tenantsSnap, departmentsSnap, usersSnap, membershipsSnap] =
-    await Promise.all([
-      db.collection("tenants").get(),
-      db.collection("departments").get(),
-      db.collection("users").get(),
-      db.collection("memberships").get(),
-    ]);
-
-  const tenants = tenantsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Tenant,
-  );
-  const departments = departmentsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Department,
-  );
-  const users = usersSnap.docs.map((d) => d.data() as UserProfile);
   const usersMap = new Map(users.map((u) => [u.uid, u]));
-  const memberships = membershipsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Membership,
-  );
-
-  const facultyCount = memberships.filter(
-    (m) => m.roles.includes("teacher") || m.roles.includes("hod"),
-  ).length;
-  const studentCount = memberships.filter((m) =>
-    m.roles.includes("student"),
-  ).length;
-  const paCount = memberships.filter((m) => m.roles.includes("pa")).length;
-  const activeUsersCount = users.filter((u) => u.status === "active").length;
+  const facultyCount = counts.facultyCount;
+  const studentCount = counts.studentCount;
+  const paCount = counts.paCount;
+  const activeUsersCount = counts.activeUsers;
 
   const avatarUsers = users.slice(0, 3);
 
@@ -68,12 +46,17 @@ async function AdminOverviewContent() {
               Platform Administration
             </h1>
             <p className="mt-0.5 text-sm text-[#6b7280]">
-              Live GECA IT tenant foundation and verified role memberships.
+              Real-time overview across GECA IT accounts, coursework submissions,
+              and certified practical indexes.
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs">
-            <span>Phase 1 · Live Firestore</span>
-          </span>
+          <Link
+            href="/admin/certifications"
+            className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:bg-[#2d2f34]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#16b33e]" />
+            <span>{counts.certifiedIndexes} Certified Indexes</span>
+          </Link>
         </div>
 
         {/* Top 3 KPI Bento Row */}
@@ -105,7 +88,7 @@ async function AdminOverviewContent() {
                 {tenants.length}
               </span>
               <span className="text-xs font-medium text-[#16b33e]">
-                {departments.length} dept
+                {departments.length} dept · {counts.publishedActivities} activities
               </span>
             </div>
 
@@ -122,17 +105,17 @@ async function AdminOverviewContent() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <IconBadge tone="blue">
-                  <Layers className="h-4 w-4" />
+                  <ClipboardCheck className="h-4 w-4" />
                 </IconBadge>
                 <div className="text-sm font-medium leading-tight text-[#111318]">
-                  Active
+                  Submissions &amp;
                   <br />
-                  Memberships
+                  Approvals
                 </div>
               </div>
               <Link
-                href="/admin/allocations"
-                aria-label="Open Allocations"
+                href="/admin/certifications"
+                aria-label="Open Certifications"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f6] text-[#374151] transition-colors hover:bg-[#e5e7ec]"
               >
                 <ArrowUpRight className="h-4 w-4" />
@@ -141,17 +124,20 @@ async function AdminOverviewContent() {
 
             <div className="mt-5 flex items-baseline gap-2">
               <span className="text-[38px] font-medium leading-none tracking-[-0.03em] tabular-nums text-[#111318]">
-                {memberships.length}
+                {counts.completedSubmissions}
               </span>
               <span className="text-xs font-medium text-[#146ef5]">
-                Verified
+                Completed · {counts.pendingSubmissions} pending
               </span>
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#f0f1f5] pt-3.5 text-xs text-[#6b7280]">
-              <span>Server-checked on every request</span>
+              <span>
+                {counts.totalSubmissions} total ·{" "}
+                {counts.needsCorrectionSubmissions} corrections
+              </span>
               <span className="rounded-full border border-[#e6e8ee] bg-white px-3 py-1 font-medium text-[#111318]">
-                RBAC On
+                {counts.activeDelegations} PA del
               </span>
             </div>
           </div>
@@ -164,9 +150,9 @@ async function AdminOverviewContent() {
                   <Users className="h-4 w-4" />
                 </IconBadge>
                 <div className="text-sm font-medium leading-tight text-[#111318]">
-                  Provisioned
+                  Students &amp;
                   <br />
-                  Accounts
+                  Faculty
                 </div>
               </div>
               <Link
@@ -183,12 +169,14 @@ async function AdminOverviewContent() {
                 {activeUsersCount}
               </span>
               <span className="text-xs font-medium text-[#f62a7c]">
-                Firebase Auth
+                {studentCount} students · {facultyCount} faculty
               </span>
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#f0f1f5] pt-3.5 text-xs text-[#6b7280]">
-              <span>Seeded demo roster</span>
+              <span>
+                {counts.pendingFacultyRequests} pending faculty onboarding
+              </span>
               <div className="flex -space-x-2">
                 {avatarUsers.map((u, idx) => (
                   <span
@@ -208,6 +196,47 @@ async function AdminOverviewContent() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Live Database Coursework Breakdown Bar */}
+        <div className="grid gap-3 sm:grid-cols-4">
+          {[
+            {
+              label: "Pending Review",
+              value: counts.pendingSubmissions,
+              tone: "text-[#146ef5]",
+            },
+            {
+              label: "Corrections Requested",
+              value: counts.needsCorrectionSubmissions,
+              tone: "text-amber-700",
+            },
+            {
+              label: "Completed Approvals",
+              value: counts.completedSubmissions,
+              tone: "text-[#16b33e]",
+            },
+            {
+              label: "HOD Certified Indexes",
+              value: counts.certifiedIndexes,
+              tone: "text-[#111318]",
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="bento-card flex items-center justify-between px-5 py-4"
+            >
+              <div>
+                <p className="text-xs text-[#6b7280]">{stat.label}</p>
+                <p
+                  className={`mt-1 text-2xl font-medium tabular-nums ${stat.tone}`}
+                >
+                  {stat.value}
+                </p>
+              </div>
+              <FileCheck2 className="h-4 w-4 text-[#9ca3af]" />
+            </div>
+          ))}
         </div>
 
         {/* Bottom Bento Row */}

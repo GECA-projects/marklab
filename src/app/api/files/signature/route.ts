@@ -41,7 +41,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": profile.mimeType,
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, max-age=300",
     },
   });
 }

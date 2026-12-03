@@ -5,7 +5,13 @@ import { EvaluationsManager } from "@/components/teacher/evaluations-manager";
 import { requireServerRole } from "@/lib/auth/session";
 import { loadTeacherEvaluationContext } from "@/lib/data/evaluation-store";
 
-async function TeacherEvaluationsContent() {
+async function TeacherEvaluationsContent({
+  initialView,
+  initialIndexKey,
+}: {
+  initialView: "queue" | "index";
+  initialIndexKey: string;
+}) {
   const session = await requireServerRole(["teacher", "hod"]);
   const context = await loadTeacherEvaluationContext(session.uid);
 
@@ -23,13 +29,25 @@ async function TeacherEvaluationsContent() {
           </p>
         </div>
 
-        <EvaluationsManager context={context} />
+        <EvaluationsManager
+          context={context}
+          initialView={initialView}
+          initialIndexKey={initialIndexKey}
+        />
       </div>
     </AppShell>
   );
 }
 
-export default function TeacherEvaluationsPage() {
+export default async function TeacherEvaluationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; key?: string }>;
+}) {
+  const params = await searchParams;
+  const initialView = params.view === "index" ? "index" : "queue";
+  const initialIndexKey = params.key ?? "";
+
   return (
     <Suspense
       fallback={
@@ -38,7 +56,10 @@ export default function TeacherEvaluationsPage() {
         </div>
       }
     >
-      <TeacherEvaluationsContent />
+      <TeacherEvaluationsContent
+        initialView={initialView}
+        initialIndexKey={initialIndexKey}
+      />
     </Suspense>
   );
 }

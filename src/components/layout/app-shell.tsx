@@ -36,6 +36,8 @@ type NavIconType =
   | "roster"
   | "activities"
   | "evaluations"
+  | "tracker"
+  | "certifications"
   | "settings"
   | "index"
   | "work"
@@ -72,6 +74,10 @@ function NavIcon({ icon }: { icon: NavIconType }) {
       return <ClipboardCheck className="h-4 w-4" />;
     case "evaluations":
       return <FileCheck2 className="h-4 w-4" />;
+    case "tracker":
+      return <ListChecks className="h-4 w-4" />;
+    case "certifications":
+      return <ShieldCheck className="h-4 w-4" />;
     case "settings":
       return <PenTool className="h-4 w-4" />;
     case "index":
@@ -134,6 +140,12 @@ export function AppShell({
         icon: "onboarding",
         dotColor: "#146ef5",
       },
+      {
+        href: "/admin/certifications",
+        label: "Certifications",
+        icon: "certifications",
+        dotColor: "#f62a7c",
+      },
     );
   } else if (activePortal === "teacher") {
     navItems.push(
@@ -156,6 +168,12 @@ export function AppShell({
         dotColor: "#16b33e",
       },
       {
+        href: "/teacher/tracker",
+        label: "Batch Tracker",
+        icon: "tracker",
+        dotColor: "#f62a7c",
+      },
+      {
         href: "/teacher/settings",
         label: "My Signature",
         icon: "settings",
@@ -169,12 +187,20 @@ export function AppShell({
       },
     );
     if (session.roles.includes("hod")) {
-      navItems.push({
-        href: "/teacher/onboarding",
-        label: "Faculty Approvals",
-        icon: "onboarding",
-        dotColor: "#f62a7c",
-      });
+      navItems.push(
+        {
+          href: "/teacher/onboarding",
+          label: "Faculty Approvals",
+          icon: "onboarding",
+          dotColor: "#f62a7c",
+        },
+        {
+          href: "/teacher/certifications",
+          label: "Certifications",
+          icon: "certifications",
+          dotColor: "#16b33e",
+        },
+      );
     }
   } else if (activePortal === "student") {
     navItems.push(
@@ -197,6 +223,13 @@ export function AppShell({
         dotColor: "#146ef5",
       },
     );
+  } else if (activePortal === "pa") {
+    navItems.push({
+      href: "/pa",
+      label: "Index Certification",
+      icon: "certifications",
+      dotColor: "#16b33e",
+    });
   }
 
   const portalTabs: Array<{
@@ -235,6 +268,16 @@ export function AppShell({
     });
   }
 
+  if (session.roles.includes("pa")) {
+    portalTabs.push({
+      href: "/pa",
+      label: "PA Certifier",
+      active: pathname.startsWith("/pa"),
+      icon: "certifications",
+      dotColor: "#16b33e",
+    });
+  }
+
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -245,7 +288,6 @@ export function AppShell({
       }
       await fetch("/api/auth/session", { method: "DELETE" });
       router.replace("/login");
-      router.refresh();
     } finally {
       setSigningOut(false);
     }
@@ -274,7 +316,9 @@ export function AppShell({
               ? "/admin"
               : activePortal === "teacher"
                 ? "/teacher"
-                : "/student"
+                : activePortal === "pa"
+                  ? "/pa"
+                  : "/student"
           }
           onClick={() => setMobileOpen(false)}
           className="flex items-center justify-between rounded-full bg-[#f2f3f6] px-3.5 py-2.5 transition-colors hover:bg-[#e7e9ef]"
@@ -444,34 +488,23 @@ export function AppShell({
                 aria-label="Top workspace navigation"
                 className="hidden flex-wrap items-center gap-1.5 sm:flex"
               >
-                {(activePortal === "admin" ||
-                activePortal === "teacher" ||
-                activePortal === "student"
-                  ? navItems
-                  : portalTabs
-                ).map((item) => {
-                  const isActive =
-                    activePortal === "admin" ||
-                    activePortal === "teacher" ||
-                    activePortal === "student"
-                      ? pathname === item.href
-                      : pathname.startsWith(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                          "rounded-full px-4 py-2 text-xs font-medium transition-all",
-                          isActive
-                            ? "bg-[#1a1b1e] text-white shadow-xs"
-                            : "bg-white text-[#4b5563] ring-1 ring-black/[0.05] hover:bg-[#f0f1f5] hover:text-[#111318]",
-                        )}
-                      >
-                        {item.label}
-                      </Link>
-                    );
-                  },
-                )}
+                {navItems.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "rounded-full px-4 py-2 text-xs font-medium transition-all",
+                        isActive
+                          ? "bg-[#1a1b1e] text-white shadow-xs"
+                          : "bg-white text-[#4b5563] ring-1 ring-black/[0.05] hover:bg-[#f0f1f5] hover:text-[#111318]",
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
               </nav>
             </div>
 
@@ -495,7 +528,15 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main className="flex-1">
+            {signingOut ? (
+              <div className="bento-card p-6 text-sm text-[#6b7280]">
+                Signing out securely...
+              </div>
+            ) : (
+              children
+            )}
+          </main>
         </div>
       </div>
     </div>

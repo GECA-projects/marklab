@@ -540,6 +540,10 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
       .click();
     const reloadedRow = page.locator("tr").filter({ hasText: practicalTitle });
     await expect(reloadedRow.getByText(/Approved: \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    await expect(reloadedRow.locator("img")).toBeVisible();
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("img")).every((img) => img.complete),
+    );
 
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
@@ -595,6 +599,424 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
     await expect(page).toHaveURL(/\/student/);
     const forbiddenSigRes = await page.request.get(sigSrc!);
     expect(forbiddenSigRes.status()).toBe(403);
+
+    await assertCleanRuntime(page, watchers);
+  });
+
+  test("Phase 5 golden path: Batch Tracker -> HOD signature & PA delegation -> incomplete block + teacher flag -> PA certifies as HOD -> PDF index export -> revocation", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const password = getDemoPassword();
+    const watchers = attachRuntimeWatchers(page);
+    const suffix = Date.now().toString().slice(-5);
+    const validPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+
+    // 1. Admin provisions an isolated Class, Batch A, Practical Subject/Offering,
+    //    allocates teacher.practical@geca.ac.in, and creates + enrolls a clean E2E student
+    await signInThroughUi(page, "admin.demo@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/admin/);
+
+    const clsRes = await page.request.post("/api/admin/structure", {
+      data: {
+        entityType: "class",
+        data: {
+          tenantId: "geca",
+          departmentId: "geca-it",
+          programId: "geca-it-btech-it",
+          academicSessionId: "geca-2026-27",
+          yearLabel: "Second Year",
+          semesterLabel: "Semester 3",
+          name: `P5 Class ${suffix}`,
+        },
+      },
+    });
+    expect(clsRes.status()).toBe(201);
+    const classId = ((await clsRes.json()) as { item: { id: string } }).item.id;
+
+    const batchRes = await page.request.post("/api/admin/structure", {
+      data: {
+        entityType: "batch",
+        data: {
+          tenantId: "geca",
+          departmentId: "geca-it",
+          classId,
+          name: "Batch A",
+        },
+      },
+    });
+    expect(batchRes.status()).toBe(201);
+    const batchId = ((await batchRes.json()) as { item: { id: string } }).item.id;
+
+    const subjRes = await page.request.post("/api/admin/structure", {
+      data: {
+        entityType: "subject",
+        data: {
+          tenantId: "geca",
+          departmentId: "geca-it",
+          code: `P5LAB${suffix}`,
+          name: `Phase5 Lab ${suffix}`,
+          shortName: `P5-${suffix}`,
+          hasTheory: false,
+          hasPractical: true,
+        },
+      },
+    });
+    expect(subjRes.status()).toBe(201);
+    const subjectId = ((await subjRes.json()) as { item: { id: string } }).item.id;
+
+    const offRes = await page.request.post("/api/admin/structure", {
+      data: {
+        entityType: "offering",
+        data: {
+          tenantId: "geca",
+          departmentId: "geca-it",
+          academicSessionId: "geca-2026-27",
+          classId,
+          subjectId,
+        },
+      },
+    });
+    expect(offRes.status()).toBe(201);
+    const offeringId = ((await offRes.json()) as { item: { id: string } }).item.id;
+
+    const p5TeacherEmail = `teacher.p5.${suffix}@geca.ac.in`;
+    const teacherRes = await page.request.post("/api/admin/users", {
+      data: {
+        email: p5TeacherEmail,
+        displayName: `Phase5 Teacher ${suffix}`,
+        password,
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["teacher"],
+        yearLevels: ["Second Year"],
+      },
+    });
+    expect(teacherRes.status()).toBe(201);
+    const pracTeacherUid = ((await teacherRes.json()) as { user: { uid: string } }).user.uid;
+
+    const allocRes = await page.request.post("/api/admin/allocations", {
+      data: {
+        kind: "allocation",
+        data: {
+          subjectOfferingId: offeringId,
+          teacherId: pracTeacherUid,
+          component: "practical",
+          batchIds: [batchId],
+        },
+      },
+    });
+    expect(allocRes.status()).toBe(201);
+
+    const stuEmail = `bt25f06p5${suffix}@geca.ac.in`;
+    const stuRes = await page.request.post("/api/admin/users", {
+      data: {
+        email: stuEmail,
+        displayName: `Phase5 Student ${suffix}`,
+        password,
+        tenantId: "geca",
+        departmentId: "geca-it",
+        roles: ["student"],
+        classId,
+        batchId,
+        rollNo: `bt25p5${suffix}`,
+      },
+    });
+    expect(stuRes.status()).toBe(201);
+    const studentId = ((await stuRes.json()) as { user: { uid: string } }).user.uid;
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 2. Isolated Phase 5 teacher saves signature and publishes 2 practicals for the new offering
+    await signInThroughUi(page, p5TeacherEmail, password);
+    await expect(page).toHaveURL(/\/teacher/);
+
+    const sigCheck = (await (
+      await page.request.get("/api/teacher/signature")
+    ).json()) as { profile: unknown };
+    if (!sigCheck.profile) {
+      await page.goto("/teacher/settings");
+      await page.getByRole("button", { name: "Upload PNG / JPEG" }).click();
+      await page.locator("#sig-file").setInputFiles({
+        name: "prac-sig.png",
+        mimeType: "image/png",
+        buffer: validPng,
+      });
+      await page.getByRole("button", { name: /Save My Signature/ }).click();
+      await expect(page.getByText(/Signature saved cleanly/)).toBeVisible();
+    }
+
+    const p1Title = `P5 Prac 1 ${suffix}`;
+    const p2Title = `P5 Prac 2 ${suffix}`;
+
+    for (const [num, title] of [
+      [1, p1Title],
+      [2, p2Title],
+    ] as const) {
+      const actRes = await page.request.post("/api/teacher/activities", {
+        data: {
+          type: "practical",
+          subjectOfferingId: offeringId,
+          practicalNumber: num,
+          title,
+          instructions: `Complete ${title} and upload PDF.`,
+          requiresLabVerification: false,
+          batches: [
+            {
+              batchId,
+              labDate: "2026-12-01",
+              dueAt: "2026-12-02",
+            },
+          ],
+        },
+      });
+      expect(actRes.status()).toBe(201);
+    }
+
+    // Teacher opens Batch Tracker -> checks "Show Not Submitted Only" sees new student before upload
+    await page.goto("/teacher/tracker");
+    await page.locator("#trk-class").selectOption(classId);
+    await page.getByRole("button", { name: /Show Not Submitted Only/ }).click();
+    await expect(
+      page.getByText(`Phase5 Student ${suffix}`),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 3. New student uploads ONLY Practical #1 (leaves Practical #2 missing!)
+    await signInThroughUi(page, stuEmail, password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const p1Card = page.locator(".bento-card").filter({ hasText: p1Title });
+    await expect(p1Card).toBeVisible();
+    await p1Card.locator('input[type="file"]').setInputFiles({
+      name: `p1-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%P5 P1\n", "utf8"),
+    });
+    await p1Card.getByRole("button", { name: "Upload PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #1\)/),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // Teacher approves Practical #1 (now 1/2 completed -> incomplete!)
+    await signInThroughUi(page, p5TeacherEmail, password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto(
+      `/teacher/evaluations?view=index&key=${encodeURIComponent(`${offeringId}:${studentId}`)}`,
+    );
+    const p1IdxRow = page.locator("tr").filter({ hasText: p1Title });
+    await p1IdxRow.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(page.getByText(/Submission approved as Completed/)).toBeVisible();
+    await expect(p1IdxRow.locator("img")).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 4. HOD registers HOD Signature, grants PA delegation, sees Incomplete Warning + flags teacher
+    await signInThroughUi(page, "hod.it@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/certifications");
+    await expect(
+      page.getByRole("heading", { name: /HOD Practical Index Certification/ }),
+    ).toBeVisible();
+
+    // Save/replace HOD signature via upload
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    await page.locator("#hod-sig-file").setInputFiles({
+      name: "hod-sig.png",
+      mimeType: "image/png",
+      buffer: validPng,
+    });
+    const hodReplaceChk = page
+      .locator("label")
+      .filter({ hasText: /Confirm replacement of active HOD signature/ })
+      .locator('input[type="checkbox"]');
+    if ((await hodReplaceChk.count()) > 0) {
+      await hodReplaceChk.check();
+    }
+    await page
+      .getByRole("button", { name: /Save HOD Signature|Replace HOD Signature/ })
+      .click();
+    await expect(page.getByText("HOD certification signature saved.")).toBeVisible();
+
+    // Grant PA delegation if not already active
+    await page.locator("#pa-email-input").fill("pa.it@geca.ac.in");
+    await page
+      .getByRole("button", { name: "Grant PA Certification Access" })
+      .click();
+    await expect(
+      page.getByText(/Delegated final HOD certification authority|already holds active/),
+    ).toBeVisible();
+
+    // Verify incomplete student index cannot be certified (button disabled + API 409) & flag teacher
+    const candCard = page
+      .locator(".rounded-\\[18px\\]")
+      .filter({ hasText: `Phase5 Student ${suffix}` });
+    await expect(candCard.getByText("Incomplete (1/2)")).toBeVisible();
+    await expect(
+      candCard.getByRole("button", { name: /Certify Index/ }),
+    ).toBeDisabled();
+
+    const blockedCertRes = await page.request.post("/api/certifications", {
+      data: { subjectOfferingId: offeringId, studentId },
+    });
+    expect(blockedCertRes.status()).toBe(409);
+
+    await candCard
+      .getByRole("button", { name: /Flag Teacher to Review/ })
+      .click();
+    await expect(
+      page.getByText(/Incomplete-work alert sent to the allocated practical teacher/),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 5. Teacher sees HOD incomplete alert on Batch Tracker -> resolves/completes Practical #2
+    await signInThroughUi(page, p5TeacherEmail, password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/tracker");
+    await expect(
+      page.getByText(/Incomplete Index Alerts from HOD Office/),
+    ).toBeVisible();
+    await expect(page.getByText(`Phase5 Student ${suffix}`).first()).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // Student uploads Practical #2
+    await signInThroughUi(page, stuEmail, password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const p2Card = page.locator(".bento-card").filter({ hasText: p2Title });
+    await p2Card.locator('input[type="file"]').setInputFiles({
+      name: `p2-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%P5 P2\n", "utf8"),
+    });
+    await p2Card.getByRole("button", { name: "Upload PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #1\)/),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // Teacher approves Practical #2 (now 2/2 Complete!)
+    await signInThroughUi(page, p5TeacherEmail, password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto(
+      `/teacher/evaluations?view=index&key=${encodeURIComponent(`${offeringId}:${studentId}`)}`,
+    );
+    const p2IdxRow = page.locator("tr").filter({ hasText: p2Title });
+    await p2IdxRow.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(page.getByText(/Submission approved as Completed/)).toBeVisible();
+    await expect(p2IdxRow.locator("img")).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 6. PA logs in -> cannot access teacher or admin routes -> certifies 2/2 index as HOD ONLY (no "on behalf of") -> PDF downloads
+    await signInThroughUi(page, "pa.it@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/pa/);
+
+    // PA cannot open teacher evaluation or admin routes
+    await page.goto("/teacher/evaluations");
+    await expect(page).toHaveURL(/\/unauthorized/);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/unauthorized/);
+
+    await page.goto("/pa");
+    await expect(page.getByText(/on behalf of/i)).toHaveCount(0);
+
+    const paCandCard = page
+      .locator(".rounded-\\[18px\\]")
+      .filter({ hasText: `Phase5 Student ${suffix}` });
+    await expect(paCandCard.getByText("100% Complete · Ready")).toBeVisible();
+    await paCandCard
+      .getByRole("button", { name: "Certify Index (as HOD)" })
+      .click();
+    await expect(page.getByText(/Certified by HOD \(IT\)/).first()).toBeVisible();
+    await expect(page.getByText(/on behalf of/i)).toHaveCount(0);
+
+    const pdfUrl = `/api/files/index-pdf?offeringId=${encodeURIComponent(offeringId)}&studentId=${encodeURIComponent(studentId)}&download=1`;
+    const pdfRes = await page.request.get(pdfUrl);
+    expect(pdfRes.status()).toBe(200);
+    expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
+    const pdfBuf = await pdfRes.body();
+    expect(pdfBuf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 7. Student checks /student/index -> sees HOD certification, signature, Verification ID, PDF export
+    await signInThroughUi(page, stuEmail, password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/index");
+    await expect(page.getByText(/Certified by HOD \(IT\)/).first()).toBeVisible();
+    await expect(page.getByText(/on behalf of/i)).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /Export Index PDF/ }),
+    ).toBeVisible();
+    const stuPdfRes = await page.request.get(pdfUrl);
+    expect(stuPdfRes.status()).toBe(200);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 8. HOD revokes PA delegation -> PA is blocked from future certifications; Admin Overview reflects real counts
+    await signInThroughUi(page, "hod.it@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/certifications");
+    const revokeBtn = page.getByRole("button", { name: "Revoke" }).first();
+    await revokeBtn.click();
+    await expect(
+      page.getByText(/Certification delegation revoked/),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await signInThroughUi(page, "pa.it@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/pa/);
+    await expect(
+      page.getByText("No active HOD certification delegation"),
+    ).toBeVisible();
+    const revokedRes = await page.request.post("/api/certifications", {
+      data: { subjectOfferingId: offeringId, studentId },
+    });
+    expect(revokedRes.status()).toBe(403);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await signInThroughUi(page, "admin.demo@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/admin/);
+    await expect(page.getByText("HOD Certified Indexes")).toBeVisible();
+
+    // Clean up temporary Phase 5 class/offering so subsequent runs see clean seeded state
+    await page.request.patch("/api/admin/structure", {
+      data: {
+        entityType: "offering",
+        data: { id: offeringId, status: "inactive" },
+      },
+    });
+    await page.request.patch("/api/admin/structure", {
+      data: {
+        entityType: "class",
+        data: { id: classId, status: "inactive" },
+      },
+    });
+    await page.request.patch("/api/admin/structure", {
+      data: {
+        entityType: "subject",
+        data: { id: subjectId, status: "inactive" },
+      },
+    });
 
     await assertCleanRuntime(page, watchers);
   });

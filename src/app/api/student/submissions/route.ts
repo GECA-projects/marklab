@@ -130,6 +130,16 @@ export async function POST(request: Request) {
       .where("state", "==", "active")
       .get();
 
+    const existingActiveCertsSnap =
+      activity.type === "practical"
+        ? await db
+            .collection("indexCertifications")
+            .where("subjectOfferingId", "==", activity.subjectOfferingId)
+            .where("studentId", "==", auth.session.uid)
+            .where("state", "==", "active")
+            .get()
+        : null;
+
     const hadPriorApproval =
       !existingActiveApprovalsSnap.empty ||
       Boolean(existingSub?.activeApprovalId) ||
@@ -181,6 +191,12 @@ export async function POST(request: Request) {
         },
         { merge: true },
       );
+    }
+
+    if (existingActiveCertsSnap) {
+      for (const certDoc of existingActiveCertsSnap.docs) {
+        batch.set(certDoc.ref, { state: "superseded" }, { merge: true });
+      }
     }
 
     if (hadPriorApproval) {

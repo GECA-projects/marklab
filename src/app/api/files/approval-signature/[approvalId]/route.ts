@@ -100,7 +100,7 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": approval.signatureMimeType ?? "image/png",
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, max-age=300",
     },
   });
 }

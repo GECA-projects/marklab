@@ -48,6 +48,13 @@ async function TeacherWorkspaceContent() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/teacher/tracker"
+              className="inline-flex items-center gap-2 rounded-full border border-[#e2e5ec] bg-white px-4 py-2.5 text-xs font-medium text-[#111318] transition-colors hover:bg-[#f2f3f6]"
+            >
+              <span>Batch Tracker</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
               href="/teacher/evaluations"
               className="inline-flex items-center gap-2 rounded-full border border-[#e2e5ec] bg-white px-4 py-2.5 text-xs font-medium text-[#111318] transition-colors hover:bg-[#f2f3f6]"
             >

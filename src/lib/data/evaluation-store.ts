@@ -12,6 +12,7 @@ import type {
   ActivityDistribution,
   ApprovalRecord,
   Batch,
+  IndexCertification,
   StudentEnrollment,
   Submission,
   SubmissionRevision,
@@ -87,6 +88,28 @@ export interface SubjectPracticalIndexView {
   totalPracticals: number;
   completedCount: number;
   rows: PracticalIndexRow[];
+  activeCertification?: {
+    id: string;
+    verificationId: string;
+    certifiedAs: "HOD";
+    certifiedDisplayLabel: string;
+    certificationDate: string;
+    hodSignatureUrl: string;
+    hodSignatureLabel: string;
+  } | null;
+}
+
+function toPublicCertView(cert: IndexCertification | undefined) {
+  if (!cert || cert.state !== "active") return null;
+  return {
+    id: cert.id,
+    verificationId: cert.verificationId,
+    certifiedAs: "HOD" as const,
+    certifiedDisplayLabel: cert.certifiedDisplayLabel,
+    certificationDate: cert.certificationDate,
+    hodSignatureUrl: `/api/files/certification-signature/${cert.id}`,
+    hodSignatureLabel: cert.hodSignatureLabel,
+  };
 }
 
 export interface TeacherEvaluationQueueItem {
@@ -162,6 +185,7 @@ export async function loadTeacherEvaluationContext(
     enrollmentsSnap,
     usersSnap,
     batchesSnap,
+    certsSnap,
   ] = await Promise.all([
     db.collection("activities").where("status", "==", "active").get(),
     db.collection("activityDistributions").where("status", "==", "active").get(),
@@ -171,7 +195,17 @@ export async function loadTeacherEvaluationContext(
     db.collection("studentEnrollments").where("status", "==", "active").get(),
     db.collection("users").get(),
     db.collection("batches").get(),
+    db
+      .collection("indexCertifications")
+      .where("state", "==", "active")
+      .get(),
   ]);
+
+  const certByOfferingStudent = new Map<string, IndexCertification>();
+  for (const doc of certsSnap.docs) {
+    const c = { id: doc.id, ...doc.data() } as IndexCertification;
+    certByOfferingStudent.set(`${c.subjectOfferingId}:${c.studentId}`, c);
+  }
 
   const activityMap = new Map(
     activitiesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Activity]),
@@ -403,6 +437,9 @@ export async function loadTeacherEvaluationContext(
         totalPracticals: rows.length,
         completedCount: rows.filter((r) => Boolean(r.activeApproval)).length,
         rows,
+        activeCertification: toPublicCertView(
+          certByOfferingStudent.get(`${pracOffer.offering.id}:${student.uid}`),
+        ),
       });
     }
   }
@@ -439,21 +476,38 @@ export async function loadStudentPracticalIndexContext(
     };
   }
 
-  const [activitiesSnap, distributionsSnap, submissionsSnap, revisionsSnap, approvalsSnap] =
-    await Promise.all([
-      db
-        .collection("activities")
-        .where("status", "==", "active")
-        .where("type", "==", "practical")
-        .get(),
-      db.collection("activityDistributions").where("status", "==", "active").get(),
-      db.collection("submissions").where("studentId", "==", studentId).get(),
-      db
-        .collection("submissionRevisions")
-        .where("studentId", "==", studentId)
-        .get(),
-      db.collection("approvals").where("studentId", "==", studentId).get(),
-    ]);
+  const [
+    activitiesSnap,
+    distributionsSnap,
+    submissionsSnap,
+    revisionsSnap,
+    approvalsSnap,
+    studentCertsSnap,
+  ] = await Promise.all([
+    db
+      .collection("activities")
+      .where("status", "==", "active")
+      .where("type", "==", "practical")
+      .get(),
+    db.collection("activityDistributions").where("status", "==", "active").get(),
+    db.collection("submissions").where("studentId", "==", studentId).get(),
+    db
+      .collection("submissionRevisions")
+      .where("studentId", "==", studentId)
+      .get(),
+    db.collection("approvals").where("studentId", "==", studentId).get(),
+    db
+      .collection("indexCertifications")
+      .where("studentId", "==", studentId)
+      .where("state", "==", "active")
+      .get(),
+  ]);
+
+  const studentCertByOffering = new Map<string, IndexCertification>();
+  for (const doc of studentCertsSnap.docs) {
+    const c = { id: doc.id, ...doc.data() } as IndexCertification;
+    studentCertByOffering.set(c.subjectOfferingId, c);
+  }
 
   const practicalActivities = activitiesSnap.docs.map(
     (d) => ({ id: d.id, ...d.data() }) as Activity,
@@ -560,6 +614,9 @@ export async function loadStudentPracticalIndexContext(
         totalPracticals: rows.length,
         completedCount: rows.filter((r) => Boolean(r.activeApproval)).length,
         rows,
+        activeCertification: toPublicCertView(
+          studentCertByOffering.get(offerMeta.offering.id),
+        ),
       });
     }
   }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
-import { getAdminDb } from "@/lib/firebase/admin";
+import { loadAdminOverviewMetrics } from "@/lib/data/certification-store";
 
 export async function GET() {
   const auth = await requireApiAuth(["admin"]);
@@ -8,17 +8,15 @@ export async function GET() {
     return auth.response;
   }
 
-  const db = getAdminDb();
-  const [tenantsSnap, departmentsSnap, membershipsSnap] = await Promise.all([
-    db.collection("tenants").get(),
-    db.collection("departments").get(),
-    db.collection("memberships").where("status", "==", "active").get(),
-  ]);
+  const metrics = await loadAdminOverviewMetrics();
 
   return NextResponse.json({
     scope: "super_admin",
-    tenants: tenantsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-    departments: departmentsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-    activeMembershipsCount: membershipsSnap.size,
+    tenants: metrics.tenants,
+    departments: metrics.departments,
+    activeMembershipsCount: metrics.memberships.filter(
+      (m) => m.status === "active",
+    ).length,
+    counts: metrics.counts,
   });
 }

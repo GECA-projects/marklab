@@ -326,7 +326,14 @@ export type AuditAction =
   | "signature_replaced"
   | "submission_approved"
   | "submission_correction_requested"
-  | "submission_revision_invalidated_approval";
+  | "submission_revision_invalidated_approval"
+  | "hod_signature_registered"
+  | "hod_signature_replaced"
+  | "delegation_granted"
+  | "delegation_revoked"
+  | "index_certified"
+  | "index_incomplete_flagged"
+  | "index_flag_resolved";
 
 export interface AuditEvent {
   id: string;
@@ -335,9 +342,119 @@ export interface AuditEvent {
   actorName: string;
   tenantId?: string;
   departmentId?: string;
-  targetType: "teacher_signature" | "submission" | "approval";
+  targetType:
+    | "teacher_signature"
+    | "submission"
+    | "approval"
+    | "hod_signature"
+    | "delegation"
+    | "certification"
+    | "incomplete_flag";
   targetId: string;
   metadata?: Record<string, string | number | boolean | null>;
+  createdAt: string;
+}
+
+export interface HodSignatureProfile {
+  id: string;
+  tenantId: string;
+  departmentId: string;
+  hodUid: string;
+  hodName: string;
+  label: string;
+  mode: "draw" | "upload";
+  blobPathname: string;
+  mimeType: SignatureImageMimeType;
+  fileName: string;
+  fileSizeBytes: number;
+  version: number;
+  isPrototypeDemo: boolean;
+  status: EntityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CertificationDelegation {
+  id: string;
+  tenantId: string;
+  departmentId: string;
+  paUid: string;
+  paName: string;
+  paEmail: string;
+  grantedByUid: string;
+  grantedByName: string;
+  status: "active" | "revoked";
+  revokedByUid?: string | null;
+  revokedByName?: string | null;
+  revokedAt?: string | null;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IndexCertificationSnapshotRow {
+  activityId: string;
+  practicalNumber: number;
+  title: string;
+  labDate?: string;
+  approvalId: string;
+  revisionId: string;
+  revisionNumber: number;
+  approvalDate: string;
+  approvedByName: string;
+}
+
+export interface IndexCertification {
+  id: string;
+  verificationId: string;
+  tenantId: string;
+  departmentId: string;
+  academicSessionId: string;
+  subjectOfferingId: string;
+  classId: string;
+  batchId: string;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  certifiedAs: "HOD";
+  certifiedDisplayLabel: string;
+  certifiedAt: string;
+  certificationDate: string;
+  actorUid: string;
+  actorName: string;
+  actorRole: "hod" | "pa" | "admin";
+  delegationId?: string | null;
+  hodSignatureVersion: number;
+  hodSignatureBlobPathname: string;
+  hodSignatureMimeType: SignatureImageMimeType;
+  hodSignatureLabel: string;
+  totalPracticals: number;
+  completedCount: number;
+  approvalSnapshots: IndexCertificationSnapshotRow[];
+  state: "active" | "superseded";
+  createdAt: string;
+}
+
+export interface IncompleteIndexFlag {
+  id: string;
+  tenantId: string;
+  departmentId: string;
+  subjectOfferingId: string;
+  subjectName: string;
+  classId: string;
+  className: string;
+  batchId: string;
+  batchName: string;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  missingPracticalTitles: string[];
+  targetTeacherIds: string[];
+  flaggedByUid: string;
+  flaggedByRole: "hod" | "pa" | "admin";
+  message: string;
+  status: "open" | "resolved";
+  resolvedAt?: string | null;
   createdAt: string;
 }
 

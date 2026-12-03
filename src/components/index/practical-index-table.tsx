@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   CalendarCheck2,
   CheckCircle2,
+  Download,
   ExternalLink,
   PenTool,
   ShieldCheck,
@@ -73,14 +75,31 @@ export function PracticalIndexTable({
           </p>
         </div>
 
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="rounded-full bg-[#1a1b1e] px-4 py-1.5 text-xs font-medium text-white tabular-nums">
-            {index.completedCount} / {index.totalPracticals} Completed
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="rounded-full bg-[#1a1b1e] px-4 py-1.5 text-xs font-medium text-white tabular-nums">
+              {index.completedCount} / {index.totalPracticals} Completed
+            </div>
+            <a
+              href={`/api/files/index-pdf?offeringId=${encodeURIComponent(index.subjectOfferingId)}&studentId=${encodeURIComponent(index.studentId)}&download=1`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e5ec] bg-white px-3.5 py-1.5 text-xs font-medium text-[#111318] hover:bg-[#f2f3f6]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#146ef5]" />
+              Export Index PDF
+            </a>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] text-[#6b7280]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#146ef5]" />
-            Phase 5 adds HOD certification &amp; PDF export
-          </span>
+          {index.activeCertification ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#16b33e]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {index.activeCertification.certifiedDisplayLabel} ·{" "}
+              {index.activeCertification.certificationDate}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#6b7280]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#146ef5]" />
+              Awaiting 100% practical completion &amp; HOD certification
+            </span>
+          )}
         </div>
       </div>
 
@@ -251,6 +270,43 @@ export function PracticalIndexTable({
           </table>
         </div>
       )}
+
+      {/* Final HOD Electronic Certification Footer */}
+      {index.activeCertification ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[18px] bg-[#f2fbf5] p-4 ring-1 ring-[#16b33e]/25">
+          <div className="space-y-1 text-xs text-[#14532d]">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <ShieldCheck className="h-4 w-4 text-[#16b33e]" />
+              <span>{index.activeCertification.certifiedDisplayLabel}</span>
+            </div>
+            <p>
+              Certification Date: {index.activeCertification.certificationDate}{" "}
+              · Verification ID:{" "}
+              <Link
+                href={`/verify/${encodeURIComponent(index.activeCertification.verificationId)}`}
+                className="font-mono font-semibold underline"
+              >
+                {index.activeCertification.verificationId}
+              </Link>
+            </p>
+            <p className="text-[11px] text-[#3f6212]">
+              Authenticated electronic HOD certification (MarkLab MVP prototype;
+              non-PKI).
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={index.activeCertification.hodSignatureUrl}
+              alt="HOD certification signature"
+              className="h-12 w-32 rounded-lg border border-[#bbf7d0] bg-white object-contain p-1"
+            />
+            <span className="text-[11px] font-medium text-[#14532d]">
+              Head of Department
+            </span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

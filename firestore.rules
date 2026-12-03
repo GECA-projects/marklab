@@ -149,6 +149,35 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // HOD certification signature profiles, delegations, final certifications, and incomplete flags: writes server-only.
+    match /hodSignatureProfiles/{departmentId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
+    match /certificationDelegations/{delegationId} {
+      allow read: if isActiveUser() && (
+        resource.data.paUid == request.auth.uid ||
+        resource.data.grantedByUid == request.auth.uid ||
+        isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /indexCertifications/{certId} {
+      allow read: if isActiveUser() && (
+        resource.data.studentId == request.auth.uid ||
+        resource.data.actorUid == request.auth.uid ||
+        isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /incompleteIndexFlags/{flagId} {
+      allow read: if isActiveUser();
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;
