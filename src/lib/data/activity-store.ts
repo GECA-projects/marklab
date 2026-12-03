@@ -8,6 +8,7 @@ import {
   type ScopedStudentEnrollmentItem,
   type ScopedTeacherOfferingItem,
 } from "@/lib/data/academic-store";
+import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   Activity,
@@ -97,36 +98,57 @@ export async function loadTeacherPublishingContext(
     return { offerings: [], studentsByClass: {}, activities: [] };
   }
 
-  const db = getAdminDb();
-  const [
-    activitiesSnap,
-    distributionsSnap,
-    submissionsSnap,
-    revisionsSnap,
-    enrollmentsSnap,
-    usersSnap,
-    batchesSnap,
-  ] = await Promise.all([
-    db.collection("activities").where("status", "==", "active").get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
-    db.collection("submissions").get(),
-    db.collection("submissionRevisions").get(),
-    db.collection("studentEnrollments").where("status", "==", "active").get(),
-    db.collection("users").get(),
-    db.collection("batches").get(),
+  const offeringIds = Array.from(
+    new Set(offerings.map((o) => o.offering.id)),
+  );
+  const classIds = Array.from(
+    new Set(offerings.map((o) => o.academicClass.id)),
+  );
+
+  const [activitiesList, distributionsList, submissionsList, enrollmentsList] =
+    await Promise.all([
+      queryFieldIn<Activity>("activities", "subjectOfferingId", offeringIds),
+      queryFieldIn<ActivityDistribution>(
+        "activityDistributions",
+        "subjectOfferingId",
+        offeringIds,
+      ),
+      queryFieldIn<Submission>("submissions", "subjectOfferingId", offeringIds),
+      queryFieldIn<StudentEnrollment>(
+        "studentEnrollments",
+        "classId",
+        classIds,
+      ),
+    ]);
+
+  const activeActivities = activitiesList.filter((a) => a.status === "active");
+  const allDistributions = distributionsList.filter(
+    (d) => d.status === "active",
+  );
+  const allSubmissions = submissionsList;
+  const enrollments = enrollmentsList.filter((e) => e.status === "active");
+
+  const [allRevisions, usersList] = await Promise.all([
+    queryFieldIn<SubmissionRevision>(
+      "submissionRevisions",
+      "submissionId",
+      allSubmissions.map((s) => s.id),
+    ),
+    fetchDocsByIds<UserProfile>(
+      "users",
+      enrollments.map((e) => e.studentId),
+    ),
   ]);
 
   const allocations = offerings.map((o) => o.allocation);
   const offeringMap = new Map(offerings.map((o) => [o.offering.id, o]));
-  const usersMap = new Map(
-    usersSnap.docs.map((d) => [d.id, d.data() as UserProfile]),
-  );
-  const batchMap = new Map(
-    batchesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Batch]),
-  );
-  const enrollments = enrollmentsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as StudentEnrollment,
-  );
+  const usersMap = new Map(usersList.map((u) => [u.uid, u]));
+  const batchMap = new Map<string, Batch>();
+  for (const off of offerings) {
+    for (const b of off.batches) {
+      batchMap.set(b.id, b);
+    }
+  }
 
   // Build eligible student list per class for targeted theory assignment dropdowns
   const studentsByClass: TeacherPublishingContext["studentsByClass"] = {};
@@ -146,16 +168,6 @@ export async function loadTeacherPublishingContext(
     studentsByClass[enrollment.classId] = list;
   }
 
-  const allDistributions = distributionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ActivityDistribution,
-  );
-  const allSubmissions = submissionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Submission,
-  );
-  const allRevisions = revisionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as SubmissionRevision,
-  );
-
   const revisionsBySub = new Map<string, SubmissionRevision[]>();
   for (const rev of allRevisions) {
     const list = revisionsBySub.get(rev.submissionId) ?? [];
@@ -173,8 +185,7 @@ export async function loadTeacherPublishingContext(
 
   const activities: TeacherActivityView[] = [];
 
-  for (const actDoc of activitiesSnap.docs) {
-    const activity = { id: actDoc.id, ...actDoc.data() } as Activity;
+  for (const activity of activeActivities) {
     if (
       !canTeacherAccessOfferingComponent(
         allocations,
@@ -288,26 +299,32 @@ export async function loadStudentWorkContext(
   }
 
   const db = getAdminDb();
+  const offeringIds = enrollments.flatMap((e) =>
+    e.offerings.map((o) => o.offering.id),
+  );
   const [
-    activitiesSnap,
-    distributionsSnap,
+    activitiesList,
+    distributionsList,
     submissionsSnap,
     revisionsSnap,
   ] = await Promise.all([
-    db.collection("activities").where("status", "==", "active").get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
+    queryFieldIn<Activity>("activities", "subjectOfferingId", offeringIds),
+    queryFieldIn<ActivityDistribution>(
+      "activityDistributions",
+      "subjectOfferingId",
+      offeringIds,
+    ),
     db.collection("submissions").where("studentId", "==", studentId).get(),
     db.collection("submissionRevisions").where("studentId", "==", studentId).get(),
   ]);
 
   const activityMap = new Map(
-    activitiesSnap.docs.map((d) => [
-      d.id,
-      { id: d.id, ...d.data() } as Activity,
-    ]),
+    activitiesList
+      .filter((a) => a.status === "active")
+      .map((a) => [a.id, a]),
   );
-  const distributions = distributionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ActivityDistribution,
+  const distributions = distributionsList.filter(
+    (d) => d.status === "active",
   );
   const submissionByDist = new Map<string, Submission>();
   for (const doc of submissionsSnap.docs) {

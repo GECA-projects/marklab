@@ -2,7 +2,7 @@ import { canTeacherAccessBatch } from "@/lib/auth/teacher-scope";
 import { loadTeacherScopedOfferings } from "@/lib/data/academic-store";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import { resolveCurrentActiveApproval } from "@/lib/evaluation/approval-logic";
-import { getAdminDb } from "@/lib/firebase/admin";
+import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import type {
   Activity,
   ActivityDistribution,
@@ -91,58 +91,65 @@ export async function loadTeacherBatchTrackerContext(
     return { groups: [], flags: [] };
   }
 
-  const db = getAdminDb();
+  const offeringIds = Array.from(
+    new Set(offerings.map((o) => o.offering.id)),
+  );
+  const classIds = Array.from(
+    new Set(offerings.map((o) => o.academicClass.id)),
+  );
+
   const [
-    activitiesSnap,
-    distributionsSnap,
-    submissionsSnap,
-    revisionsSnap,
-    approvalsSnap,
-    enrollmentsSnap,
-    usersSnap,
-    batchesSnap,
-    certificationsSnap,
-    flagsSnap,
+    activitiesList,
+    distributionsList,
+    submissions,
+    approvals,
+    enrollmentsList,
+    certificationsList,
+    flagsList,
   ] = await Promise.all([
-    db.collection("activities").where("status", "==", "active").get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
-    db.collection("submissions").get(),
-    db.collection("submissionRevisions").get(),
-    db.collection("approvals").get(),
-    db.collection("studentEnrollments").where("status", "==", "active").get(),
-    db.collection("users").get(),
-    db.collection("batches").get(),
-    db
-      .collection("indexCertifications")
-      .where("state", "==", "active")
-      .get(),
-    db.collection("incompleteIndexFlags").where("status", "==", "open").get(),
+    queryFieldIn<Activity>("activities", "subjectOfferingId", offeringIds),
+    queryFieldIn<ActivityDistribution>(
+      "activityDistributions",
+      "subjectOfferingId",
+      offeringIds,
+    ),
+    queryFieldIn<Submission>("submissions", "subjectOfferingId", offeringIds),
+    queryFieldIn<ApprovalRecord>("approvals", "subjectOfferingId", offeringIds),
+    queryFieldIn<StudentEnrollment>("studentEnrollments", "classId", classIds),
+    queryFieldIn<IndexCertification>(
+      "indexCertifications",
+      "subjectOfferingId",
+      offeringIds,
+    ),
+    queryFieldIn<IncompleteIndexFlag>(
+      "incompleteIndexFlags",
+      "subjectOfferingId",
+      offeringIds,
+    ),
   ]);
 
-  const activities = activitiesSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Activity,
-  );
-  const distributions = distributionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ActivityDistribution,
-  );
-  const submissions = submissionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Submission,
-  );
-  const revisions = revisionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as SubmissionRevision,
-  );
-  const approvals = approvalsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ApprovalRecord,
-  );
-  const enrollments = enrollmentsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as StudentEnrollment,
-  );
-  const usersMap = new Map(
-    usersSnap.docs.map((d) => [d.id, d.data() as UserProfile]),
-  );
-  const batchMap = new Map(
-    batchesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Batch]),
-  );
+  const activities = activitiesList.filter((a) => a.status === "active");
+  const distributions = distributionsList.filter((d) => d.status === "active");
+  const enrollments = enrollmentsList.filter((e) => e.status === "active");
+
+  const [revisions, usersList] = await Promise.all([
+    fetchDocsByIds<SubmissionRevision>(
+      "submissionRevisions",
+      submissions.map((s) => s.latestRevisionId),
+    ),
+    fetchDocsByIds<UserProfile>(
+      "users",
+      enrollments.map((e) => e.studentId),
+    ),
+  ]);
+
+  const usersMap = new Map(usersList.map((u) => [u.uid, u]));
+  const batchMap = new Map<string, Batch>();
+  for (const off of offerings) {
+    for (const b of off.batches) {
+      batchMap.set(b.id, b);
+    }
+  }
 
   const subByDistStudent = new Map<string, Submission>();
   for (const s of submissions) {
@@ -155,9 +162,6 @@ export async function loadTeacherBatchTrackerContext(
     list.push(r);
     revsBySub.set(r.submissionId, list);
   }
-  for (const list of revsBySub.values()) {
-    list.sort((a, b) => b.revisionNumber - a.revisionNumber);
-  }
 
   const approvalsBySub = new Map<string, ApprovalRecord[]>();
   for (const a of approvals) {
@@ -167,8 +171,8 @@ export async function loadTeacherBatchTrackerContext(
   }
 
   const certByOfferingStudent = new Map<string, IndexCertification>();
-  for (const doc of certificationsSnap.docs) {
-    const c = { id: doc.id, ...doc.data() } as IndexCertification;
+  for (const c of certificationsList) {
+    if (c.state !== "active") continue;
     certByOfferingStudent.set(`${c.subjectOfferingId}:${c.studentId}`, c);
   }
 
@@ -317,9 +321,8 @@ export async function loadTeacherBatchTrackerContext(
     }
   }
 
-  const flags = flagsSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as IncompleteIndexFlag)
-    .filter((f) => f.targetTeacherIds.includes(teacherId))
+  const flags = flagsList
+    .filter((f) => f.status === "open" && f.targetTeacherIds.includes(teacherId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return { groups, flags };

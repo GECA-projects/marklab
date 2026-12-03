@@ -6,6 +6,7 @@ import {
 } from "@/lib/data/academic-store";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import { resolveCurrentActiveApproval } from "@/lib/evaluation/approval-logic";
+import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   Activity,
@@ -176,59 +177,78 @@ export async function loadTeacherEvaluationContext(
     };
   }
 
+  const offeringIds = Array.from(
+    new Set(offerings.map((o) => o.offering.id)),
+  );
+  const classIds = Array.from(
+    new Set(offerings.map((o) => o.academicClass.id)),
+  );
+
   const [
-    activitiesSnap,
-    distributionsSnap,
-    submissionsSnap,
-    revisionsSnap,
-    approvalsSnap,
-    enrollmentsSnap,
-    usersSnap,
-    batchesSnap,
-    certsSnap,
+    activitiesList,
+    distributionsList,
+    submissionsList,
+    approvalsList,
+    enrollmentsList,
+    certsList,
   ] = await Promise.all([
-    db.collection("activities").where("status", "==", "active").get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
-    db.collection("submissions").get(),
-    db.collection("submissionRevisions").get(),
-    db.collection("approvals").get(),
-    db.collection("studentEnrollments").where("status", "==", "active").get(),
-    db.collection("users").get(),
-    db.collection("batches").get(),
-    db
-      .collection("indexCertifications")
-      .where("state", "==", "active")
-      .get(),
+    queryFieldIn<Activity>("activities", "subjectOfferingId", offeringIds),
+    queryFieldIn<ActivityDistribution>(
+      "activityDistributions",
+      "subjectOfferingId",
+      offeringIds,
+    ),
+    queryFieldIn<Submission>("submissions", "subjectOfferingId", offeringIds),
+    queryFieldIn<ApprovalRecord>("approvals", "subjectOfferingId", offeringIds),
+    queryFieldIn<StudentEnrollment>("studentEnrollments", "classId", classIds),
+    queryFieldIn<IndexCertification>(
+      "indexCertifications",
+      "subjectOfferingId",
+      offeringIds,
+    ),
+  ]);
+
+  const enrollments = enrollmentsList.filter((e) => e.status === "active");
+  const allSubmissions = submissionsList;
+
+  const [revisionsList, usersList] = await Promise.all([
+    queryFieldIn<SubmissionRevision>(
+      "submissionRevisions",
+      "submissionId",
+      allSubmissions.map((s) => s.id),
+    ),
+    fetchDocsByIds<UserProfile>(
+      "users",
+      enrollments.map((e) => e.studentId),
+    ),
   ]);
 
   const certByOfferingStudent = new Map<string, IndexCertification>();
-  for (const doc of certsSnap.docs) {
-    const c = { id: doc.id, ...doc.data() } as IndexCertification;
+  for (const c of certsList) {
+    if (c.state !== "active") continue;
     certByOfferingStudent.set(`${c.subjectOfferingId}:${c.studentId}`, c);
   }
 
   const activityMap = new Map(
-    activitiesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Activity]),
+    activitiesList
+      .filter((a) => a.status === "active")
+      .map((a) => [a.id, a]),
   );
   const distributionMap = new Map(
-    distributionsSnap.docs.map((d) => [
-      d.id,
-      { id: d.id, ...d.data() } as ActivityDistribution,
-    ]),
+    distributionsList
+      .filter((d) => d.status === "active")
+      .map((d) => [d.id, d]),
   );
-  const usersMap = new Map(
-    usersSnap.docs.map((d) => [d.id, d.data() as UserProfile]),
-  );
-  const batchMap = new Map(
-    batchesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Batch]),
-  );
-  const enrollments = enrollmentsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as StudentEnrollment,
-  );
+  const usersMap = new Map(usersList.map((u) => [u.uid, u]));
+  const batchMap = new Map<string, Batch>();
+  for (const off of offerings) {
+    for (const b of off.batches) {
+      batchMap.set(b.id, b);
+    }
+  }
 
   const revisionsBySub = new Map<string, SubmissionRevision[]>();
-  for (const doc of revisionsSnap.docs) {
-    const rev = { id: doc.id, ...doc.data() } as SubmissionRevision;
+  for (const rev of revisionsList) {
     const list = revisionsBySub.get(rev.submissionId) ?? [];
     list.push(rev);
     revisionsBySub.set(rev.submissionId, list);
@@ -238,8 +258,7 @@ export async function loadTeacherEvaluationContext(
   }
 
   const approvalsBySub = new Map<string, ApprovalRecord[]>();
-  for (const doc of approvalsSnap.docs) {
-    const app = { id: doc.id, ...doc.data() } as ApprovalRecord;
+  for (const app of approvalsList) {
     const list = approvalsBySub.get(app.submissionId) ?? [];
     list.push(app);
     approvalsBySub.set(app.submissionId, list);
@@ -252,10 +271,6 @@ export async function loadTeacherEvaluationContext(
 
   const offeringMap = new Map(
     offerings.map((o) => [`${o.offering.id}:${o.allocation.component}`, o]),
-  );
-
-  const allSubmissions = submissionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Submission,
   );
 
   const queueItems: TeacherEvaluationQueueItem[] = [];
@@ -476,20 +491,28 @@ export async function loadStudentPracticalIndexContext(
     };
   }
 
+  const practicalOfferingIds = enrollments.flatMap((e) =>
+    e.offerings.filter((o) => o.subject.hasPractical).map((o) => o.offering.id),
+  );
+
   const [
-    activitiesSnap,
-    distributionsSnap,
+    activitiesList,
+    distributionsList,
     submissionsSnap,
     revisionsSnap,
     approvalsSnap,
     studentCertsSnap,
   ] = await Promise.all([
-    db
-      .collection("activities")
-      .where("status", "==", "active")
-      .where("type", "==", "practical")
-      .get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
+    queryFieldIn<Activity>(
+      "activities",
+      "subjectOfferingId",
+      practicalOfferingIds,
+    ),
+    queryFieldIn<ActivityDistribution>(
+      "activityDistributions",
+      "subjectOfferingId",
+      practicalOfferingIds,
+    ),
     db.collection("submissions").where("studentId", "==", studentId).get(),
     db
       .collection("submissionRevisions")
@@ -509,11 +532,11 @@ export async function loadStudentPracticalIndexContext(
     studentCertByOffering.set(c.subjectOfferingId, c);
   }
 
-  const practicalActivities = activitiesSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Activity,
+  const practicalActivities = activitiesList.filter(
+    (a) => a.status === "active" && a.type === "practical",
   );
-  const distributions = distributionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ActivityDistribution,
+  const distributions = distributionsList.filter(
+    (d) => d.status === "active",
   );
 
   const submissionByDist = new Map<string, Submission>();

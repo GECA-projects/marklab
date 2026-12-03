@@ -6,6 +6,11 @@ import {
   toPublicApprovalView,
 } from "@/lib/data/evaluation-store";
 import { resolveCurrentActiveApproval } from "@/lib/evaluation/approval-logic";
+import {
+  countFirestoreQuery,
+  fetchDocsByIds,
+  queryFieldIn,
+} from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   AcademicClass,
@@ -416,85 +421,95 @@ export async function loadCertificationWorkspaceContext(
     };
   }
 
+  const scopeDeptIds = Array.from(visibleDeptIds);
+  const tenantIds = Array.from(new Set(visibleDepts.map((d) => d.tenantId)));
+
   const [
-    tenantsSnap,
-    sessionsSnap,
-    classesSnap,
-    batchesSnap,
-    subjectsSnap,
-    offeringsSnap,
-    enrollmentsSnap,
-    usersSnap,
-    membershipsSnap,
-    activitiesSnap,
-    distributionsSnap,
-    submissionsSnap,
-    revisionsSnap,
-    approvalsSnap,
-    hodSigsSnap,
-    certsSnap,
-    flagsSnap,
+    tenantsList,
+    classesList,
+    batchesList,
+    subjectsList,
+    offeringsList,
+    enrollmentsList,
+    membershipsList,
+    activitiesList,
+    distributionsList,
+    submissions,
+    approvals,
+    hodSigsList,
+    allCerts,
+    flagsList,
   ] = await Promise.all([
-    db.collection("tenants").get(),
-    db.collection("academicSessions").get(),
-    db.collection("classes").get(),
-    db.collection("batches").get(),
-    db.collection("subjects").get(),
-    db.collection("subjectOfferings").where("status", "==", "active").get(),
-    db.collection("studentEnrollments").where("status", "==", "active").get(),
-    db.collection("users").get(),
-    db.collection("memberships").where("status", "==", "active").get(),
-    db
-      .collection("activities")
-      .where("type", "==", "practical")
-      .where("status", "==", "active")
-      .get(),
-    db.collection("activityDistributions").where("status", "==", "active").get(),
-    db.collection("submissions").get(),
-    db.collection("submissionRevisions").get(),
-    db.collection("approvals").get(),
-    db.collection("hodSignatureProfiles").get(),
-    db.collection("indexCertifications").get(),
-    db.collection("incompleteIndexFlags").where("status", "==", "open").get(),
+    fetchDocsByIds<Tenant>("tenants", tenantIds),
+    queryFieldIn<AcademicClass>("classes", "departmentId", scopeDeptIds),
+    queryFieldIn<Batch>("batches", "departmentId", scopeDeptIds),
+    queryFieldIn<Subject>("subjects", "departmentId", scopeDeptIds),
+    queryFieldIn<SubjectOffering>(
+      "subjectOfferings",
+      "departmentId",
+      scopeDeptIds,
+    ),
+    queryFieldIn<StudentEnrollment>(
+      "studentEnrollments",
+      "departmentId",
+      scopeDeptIds,
+    ),
+    queryFieldIn<Membership>("memberships", "departmentId", scopeDeptIds),
+    queryFieldIn<Activity>("activities", "departmentId", scopeDeptIds),
+    queryFieldIn<ActivityDistribution>(
+      "activityDistributions",
+      "departmentId",
+      scopeDeptIds,
+    ),
+    queryFieldIn<Submission>("submissions", "departmentId", scopeDeptIds),
+    queryFieldIn<ApprovalRecord>("approvals", "departmentId", scopeDeptIds),
+    fetchDocsByIds<HodSignatureProfile>("hodSignatureProfiles", scopeDeptIds),
+    queryFieldIn<IndexCertification>(
+      "indexCertifications",
+      "departmentId",
+      scopeDeptIds,
+    ),
+    queryFieldIn<IncompleteIndexFlag>(
+      "incompleteIndexFlags",
+      "departmentId",
+      scopeDeptIds,
+    ),
   ]);
 
-  const tenantsMap = new Map(
-    tenantsSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Tenant]),
+  const offerings = offeringsList.filter((o) => o.status === "active");
+  const enrollments = enrollmentsList.filter((e) => e.status === "active");
+  const memberships = membershipsList.filter((m) => m.status === "active");
+  const practicalActivities = activitiesList.filter(
+    (a) => a.status === "active" && a.type === "practical",
   );
-  const sessionsMap = new Map(
-    sessionsSnap.docs.map((d) => [
-      d.id,
-      { id: d.id, ...d.data() } as AcademicSession,
-    ]),
-  );
-  const classesMap = new Map(
-    classesSnap.docs.map((d) => [
-      d.id,
-      { id: d.id, ...d.data() } as AcademicClass,
-    ]),
-  );
-  const batchesMap = new Map(
-    batchesSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Batch]),
-  );
-  const subjectsMap = new Map(
-    subjectsSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() } as Subject]),
-  );
-  const offerings = offeringsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as SubjectOffering,
-  );
-  const enrollments = enrollmentsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as StudentEnrollment,
-  );
-  const usersMap = new Map(
-    usersSnap.docs.map((d) => [d.id, d.data() as UserProfile]),
-  );
-  const memberships = membershipsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Membership,
+  const distributions = distributionsList.filter(
+    (d) => d.status === "active",
   );
 
+  const sessionIds = offerings.map((o) => o.academicSessionId);
+  const userIds = Array.from(
+    new Set([
+      ...enrollments.map((e) => e.studentId),
+      ...memberships.filter((m) => m.roles.includes("pa")).map((m) => m.userId),
+    ]),
+  );
+  const latestRevIds = submissions.map((s) => s.latestRevisionId);
+
+  const [sessionsList, usersList, latestRevisions] = await Promise.all([
+    fetchDocsByIds<AcademicSession>("academicSessions", sessionIds),
+    fetchDocsByIds<UserProfile>("users", userIds),
+    fetchDocsByIds<SubmissionRevision>("submissionRevisions", latestRevIds),
+  ]);
+
+  const tenantsMap = new Map(tenantsList.map((t) => [t.id, t]));
+  const sessionsMap = new Map(sessionsList.map((s) => [s.id, s]));
+  const classesMap = new Map(classesList.map((c) => [c.id, c]));
+  const batchesMap = new Map(batchesList.map((b) => [b.id, b]));
+  const subjectsMap = new Map(subjectsList.map((s) => [s.id, s]));
+  const usersMap = new Map(usersList.map((u) => [u.uid, u]));
+
   const hodSignatures: Record<string, HodSignaturePublicView> = {};
-  for (const doc of hodSigsSnap.docs) {
-    const sig = { id: doc.id, ...doc.data() } as HodSignatureProfile;
+  for (const sig of hodSigsList) {
     if (!visibleDeptIds.has(sig.departmentId) || sig.status !== "active") {
       continue;
     }
@@ -525,38 +540,23 @@ export async function loadCertificationWorkspaceContext(
     });
   }
 
-  const practicalActivities = activitiesSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Activity,
-  );
-  const distributions = distributionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as ActivityDistribution,
-  );
   const subByDistStudent = new Map<string, Submission>();
-  for (const doc of submissionsSnap.docs) {
-    const s = { id: doc.id, ...doc.data() } as Submission;
+  for (const s of submissions) {
     subByDistStudent.set(`${s.distributionId}:${s.studentId}`, s);
   }
   const revsBySub = new Map<string, SubmissionRevision[]>();
-  for (const doc of revisionsSnap.docs) {
-    const r = { id: doc.id, ...doc.data() } as SubmissionRevision;
+  for (const r of latestRevisions) {
     const list = revsBySub.get(r.submissionId) ?? [];
     list.push(r);
     revsBySub.set(r.submissionId, list);
   }
-  for (const list of revsBySub.values()) {
-    list.sort((a, b) => b.revisionNumber - a.revisionNumber);
-  }
   const approvalsBySub = new Map<string, ApprovalRecord[]>();
-  for (const doc of approvalsSnap.docs) {
-    const a = { id: doc.id, ...doc.data() } as ApprovalRecord;
+  for (const a of approvals) {
     const list = approvalsBySub.get(a.submissionId) ?? [];
     list.push(a);
     approvalsBySub.set(a.submissionId, list);
   }
 
-  const allCerts = certsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as IndexCertification,
-  );
   const activeCertByKey = new Map<string, IndexCertification>();
   for (const c of allCerts) {
     if (c.state === "active") {
@@ -565,9 +565,10 @@ export async function loadCertificationWorkspaceContext(
   }
 
   const openFlagByKey = new Map<string, IncompleteIndexFlag>();
-  for (const d of flagsSnap.docs) {
-    const f = { id: d.id, ...d.data() } as IncompleteIndexFlag;
-    openFlagByKey.set(`${f.subjectOfferingId}:${f.studentId}`, f);
+  for (const f of flagsList) {
+    if (f.status === "open") {
+      openFlagByKey.set(`${f.subjectOfferingId}:${f.studentId}`, f);
+    }
   }
 
   const candidates: CertificationCandidateView[] = [];
@@ -740,35 +741,47 @@ export async function loadAdminOverviewMetrics() {
     departmentsSnap,
     usersSnap,
     membershipsSnap,
-    activitiesSnap,
-    submissionsSnap,
-    certsSnap,
-    delegationsSnap,
-    pendingOnboardingSnap,
+    publishedActivities,
+    totalSubmissions,
+    submittedCount,
+    resubmittedCount,
+    needsCorrectionSubmissions,
+    completedSubmissions,
+    certifiedIndexes,
+    activeDelegations,
+    pendingFacultyRequests,
   ] = await Promise.all([
     db.collection("tenants").get(),
     db.collection("departments").get(),
     db.collection("users").get(),
     db.collection("memberships").get(),
-    db.collection("activities").where("status", "==", "active").get(),
-    db.collection("submissions").get(),
-    db
-      .collection("indexCertifications")
-      .where("state", "==", "active")
-      .get(),
-    db
-      .collection("certificationDelegations")
-      .where("status", "==", "active")
-      .get(),
-    db
-      .collection("teacherOnboardingRequests")
-      .where("status", "==", "pending")
-      .get(),
+    countFirestoreQuery(
+      db.collection("activities").where("status", "==", "active"),
+    ),
+    countFirestoreQuery(db.collection("submissions")),
+    countFirestoreQuery(
+      db.collection("submissions").where("status", "==", "submitted"),
+    ),
+    countFirestoreQuery(
+      db.collection("submissions").where("status", "==", "resubmitted"),
+    ),
+    countFirestoreQuery(
+      db.collection("submissions").where("status", "==", "needs_correction"),
+    ),
+    countFirestoreQuery(
+      db.collection("submissions").where("status", "==", "completed"),
+    ),
+    countFirestoreQuery(
+      db.collection("indexCertifications").where("state", "==", "active"),
+    ),
+    countFirestoreQuery(
+      db.collection("certificationDelegations").where("status", "==", "active"),
+    ),
+    countFirestoreQuery(
+      db.collection("teacherOnboardingRequests").where("status", "==", "pending"),
+    ),
   ]);
 
-  const submissions = submissionsSnap.docs.map(
-    (d) => ({ id: d.id, ...d.data() }) as Submission,
-  );
   const memberships = membershipsSnap.docs.map(
     (d) => ({ id: d.id, ...d.data() }) as Membership,
   );
@@ -794,19 +807,14 @@ export async function loadAdminOverviewMetrics() {
       paCount: memberships.filter(
         (m) => m.status === "active" && m.roles.includes("pa"),
       ).length,
-      publishedActivities: activitiesSnap.size,
-      totalSubmissions: submissions.length,
-      pendingSubmissions: submissions.filter(
-        (s) => s.status === "submitted" || s.status === "resubmitted",
-      ).length,
-      needsCorrectionSubmissions: submissions.filter(
-        (s) => s.status === "needs_correction",
-      ).length,
-      completedSubmissions: submissions.filter((s) => s.status === "completed")
-        .length,
-      certifiedIndexes: certsSnap.size,
-      activeDelegations: delegationsSnap.size,
-      pendingFacultyRequests: pendingOnboardingSnap.size,
+      publishedActivities,
+      totalSubmissions,
+      pendingSubmissions: submittedCount + resubmittedCount,
+      needsCorrectionSubmissions,
+      completedSubmissions,
+      certifiedIndexes,
+      activeDelegations,
+      pendingFacultyRequests,
     },
   };
 }

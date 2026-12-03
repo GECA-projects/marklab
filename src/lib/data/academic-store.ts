@@ -1,3 +1,4 @@
+import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   AcademicClass,
@@ -108,41 +109,51 @@ export async function loadTeacherScopedOfferings(
     return [];
   }
 
+  const offeringIds = allocations.map((a) => a.subjectOfferingId);
+  const offeringsList = (
+    await fetchDocsByIds<SubjectOffering>("subjectOfferings", offeringIds)
+  ).filter((o) => o.status === "active");
+
+  if (offeringsList.length === 0) {
+    return [];
+  }
+
+  const subjectIds = offeringsList.map((o) => o.subjectId);
+  const classIds = offeringsList.map((o) => o.classId);
+  const sessionIds = offeringsList.map((o) => o.academicSessionId);
+  const deptIds = offeringsList.map((o) => o.departmentId);
+
   const [
-    offeringsSnap,
-    subjectsSnap,
-    classesSnap,
-    sessionsSnap,
-    deptsSnap,
-    batchesSnap,
-    enrollmentsSnap,
+    subjectsList,
+    classesList,
+    sessionsList,
+    deptsList,
+    batchesList,
+    enrollmentsList,
   ] = await Promise.all([
-    db.collection("subjectOfferings").where("status", "==", "active").get(),
-    db.collection("subjects").where("status", "==", "active").get(),
-    db.collection("classes").where("status", "==", "active").get(),
-    db.collection("academicSessions").where("status", "==", "active").get(),
-    db.collection("departments").where("status", "==", "active").get(),
-    db.collection("batches").where("status", "==", "active").get(),
-    db.collection("studentEnrollments").where("status", "==", "active").get(),
+    fetchDocsByIds<Subject>("subjects", subjectIds),
+    fetchDocsByIds<AcademicClass>("classes", classIds),
+    fetchDocsByIds<AcademicSession>("academicSessions", sessionIds),
+    fetchDocsByIds<Department>("departments", deptIds),
+    queryFieldIn<Batch>("batches", "classId", classIds),
+    queryFieldIn<StudentEnrollment>("studentEnrollments", "classId", classIds),
   ]);
 
-  const offerings = new Map(
-    mapDocs<SubjectOffering>(offeringsSnap.docs).map((o) => [o.id, o]),
-  );
+  const offerings = new Map(offeringsList.map((o) => [o.id, o]));
   const subjects = new Map(
-    mapDocs<Subject>(subjectsSnap.docs).map((s) => [s.id, s]),
+    subjectsList.filter((s) => s.status === "active").map((s) => [s.id, s]),
   );
   const classes = new Map(
-    mapDocs<AcademicClass>(classesSnap.docs).map((c) => [c.id, c]),
+    classesList.filter((c) => c.status === "active").map((c) => [c.id, c]),
   );
   const sessions = new Map(
-    mapDocs<AcademicSession>(sessionsSnap.docs).map((s) => [s.id, s]),
+    sessionsList.filter((s) => s.status === "active").map((s) => [s.id, s]),
   );
   const departments = new Map(
-    mapDocs<Department>(deptsSnap.docs).map((d) => [d.id, d]),
+    deptsList.filter((d) => d.status === "active").map((d) => [d.id, d]),
   );
-  const allBatches = mapDocs<Batch>(batchesSnap.docs);
-  const allEnrollments = mapDocs<StudentEnrollment>(enrollmentsSnap.docs);
+  const allBatches = batchesList.filter((b) => b.status === "active");
+  const allEnrollments = enrollmentsList.filter((e) => e.status === "active");
 
   const items: ScopedTeacherOfferingItem[] = [];
 
@@ -212,29 +223,41 @@ export async function loadStudentScopedEnrollments(
     return [];
   }
 
-  const [classesSnap, batchesSnap, sessionsSnap, deptsSnap, offeringsSnap, subjectsSnap] =
+  const classIds = enrollments.map((e) => e.classId);
+  const batchIds = enrollments.map((e) => e.batchId);
+  const sessionIds = enrollments.map((e) => e.academicSessionId);
+  const deptIds = enrollments.map((e) => e.departmentId);
+
+  const [classesList, batchesList, sessionsList, deptsList, offeringsList] =
     await Promise.all([
-      db.collection("classes").where("status", "==", "active").get(),
-      db.collection("batches").where("status", "==", "active").get(),
-      db.collection("academicSessions").where("status", "==", "active").get(),
-      db.collection("departments").where("status", "==", "active").get(),
-      db.collection("subjectOfferings").where("status", "==", "active").get(),
-      db.collection("subjects").where("status", "==", "active").get(),
+      fetchDocsByIds<AcademicClass>("classes", classIds),
+      fetchDocsByIds<Batch>("batches", batchIds),
+      fetchDocsByIds<AcademicSession>("academicSessions", sessionIds),
+      fetchDocsByIds<Department>("departments", deptIds),
+      queryFieldIn<SubjectOffering>("subjectOfferings", "classId", classIds),
     ]);
 
-  const classes = new Map(
-    mapDocs<AcademicClass>(classesSnap.docs).map((c) => [c.id, c]),
+  const activeOfferings = offeringsList.filter((o) => o.status === "active");
+  const subjectsList = await fetchDocsByIds<Subject>(
+    "subjects",
+    activeOfferings.map((o) => o.subjectId),
   );
-  const batches = new Map(mapDocs<Batch>(batchesSnap.docs).map((b) => [b.id, b]));
+
+  const classes = new Map(
+    classesList.filter((c) => c.status === "active").map((c) => [c.id, c]),
+  );
+  const batches = new Map(
+    batchesList.filter((b) => b.status === "active").map((b) => [b.id, b]),
+  );
   const sessions = new Map(
-    mapDocs<AcademicSession>(sessionsSnap.docs).map((s) => [s.id, s]),
+    sessionsList.filter((s) => s.status === "active").map((s) => [s.id, s]),
   );
   const departments = new Map(
-    mapDocs<Department>(deptsSnap.docs).map((d) => [d.id, d]),
+    deptsList.filter((d) => d.status === "active").map((d) => [d.id, d]),
   );
-  const allOfferings = mapDocs<SubjectOffering>(offeringsSnap.docs);
+  const allOfferings = activeOfferings;
   const subjects = new Map(
-    mapDocs<Subject>(subjectsSnap.docs).map((s) => [s.id, s]),
+    subjectsList.filter((s) => s.status === "active").map((s) => [s.id, s]),
   );
 
   const result: ScopedStudentEnrollmentItem[] = [];
