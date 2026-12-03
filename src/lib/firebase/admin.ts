@@ -20,9 +20,12 @@ function getAdminCredentials() {
   }
 
   return {
-    projectId,
-    clientEmail,
-    privateKey: rawPrivateKey.replace(/\\n/g, "\n"),
+    projectId: projectId.trim().replace(/^["']|["']$/g, ""),
+    clientEmail: clientEmail.trim().replace(/^["']|["']$/g, ""),
+    privateKey: rawPrivateKey
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .replace(/\\n/g, "\n"),
   };
 }
 

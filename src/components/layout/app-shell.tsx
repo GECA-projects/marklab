@@ -215,7 +215,7 @@ export function AppShell({
         // Ignore if Firebase client state is already cleared.
       }
       await fetch("/api/auth/session", { method: "DELETE" });
-      router.push("/login");
+      router.replace("/login");
       router.refresh();
     } finally {
       setSigningOut(false);

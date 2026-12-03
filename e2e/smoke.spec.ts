@@ -97,7 +97,7 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
     const watchers = attachRuntimeWatchers(page);
 
     await signInThroughUi(page, "admin.demo@geca.ac.in", password);
-    await expect(page).toHaveURL(/\/admin/);
+    await expect(page).toHaveURL(/\/admin/, { timeout: 20_000 });
     await expect(
       page.getByRole("heading", { name: "Platform Administration" }),
     ).toBeVisible();

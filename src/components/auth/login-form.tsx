@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { ArrowUpRight, Lock, Mail } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
@@ -34,7 +33,6 @@ function mapFirebaseAuthError(error: unknown): string {
 }
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -67,14 +65,15 @@ export function LoginForm() {
 
       if (!response.ok) {
         setError(payload.error ?? "Unable to establish verified session.");
+        setSubmitting(false);
         return;
       }
 
-      router.push(payload.redirectTo ?? "/");
-      router.refresh();
+      // Full navigation ensures the newly-set HttpOnly session cookie is sent
+      // on the next document request without hitting stale Next.js router cache.
+      window.location.assign(payload.redirectTo ?? "/");
     } catch (err) {
       setError(mapFirebaseAuthError(err));
-    } finally {
       setSubmitting(false);
     }
   }
