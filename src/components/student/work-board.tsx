@@ -247,18 +247,71 @@ export function WorkBoard({
                     </Button>
                   </div>
 
-                  {/* Revision History */}
+                  {/* Revision History & Evaluation Feedback */}
                   {item.revisions.length > 0 ? (
-                    <div className="mt-3 space-y-1.5 border-t border-[#e6e8ee] pt-3">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-[#374151]">
-                        <History className="h-3.5 w-3.5 text-[#16b33e]" />
-                        <span>
-                          Submission Status:{" "}
-                          <span className="capitalize">
+                    <div className="mt-3 space-y-2 border-t border-[#e6e8ee] pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#374151]">
+                        <div className="flex items-center gap-1.5">
+                          <History className="h-3.5 w-3.5 text-[#16b33e]" />
+                          <span>Submission Status:</span>
+                          <Badge
+                            variant={
+                              item.submission?.status === "completed"
+                                ? "success"
+                                : item.submission?.status === "needs_correction"
+                                  ? "warning"
+                                  : item.submission?.priorApprovalInvalidatedAt
+                                    ? "pink"
+                                    : "indigo"
+                            }
+                          >
                             {item.submission?.status.replace("_", " ")}
+                          </Badge>
+                          {item.submission?.latestEvaluationMarks !== null &&
+                          item.submission?.latestEvaluationMarks !== undefined &&
+                          item.activity.type === "theory" ? (
+                            <Badge variant="default">
+                              Marks: {item.submission.latestEvaluationMarks}
+                            </Badge>
+                          ) : null}
+                        </div>
+
+                        {item.submission?.status === "completed" &&
+                        item.submission?.approvalDate ? (
+                          <span className="text-[11px] font-medium text-[#16b33e]">
+                            Approved on {item.submission.approvalDate} by{" "}
+                            {item.submission.latestEvaluatedByName ?? "Faculty"}
                           </span>
-                        </span>
+                        ) : null}
                       </div>
+
+                      {item.submission?.priorApprovalInvalidatedAt &&
+                      item.submission?.status !== "completed" ? (
+                        <div className="rounded-xl bg-[#fdf2f8] px-3 py-2 text-xs text-[#9d174d] ring-1 ring-[#f62a7c]/20">
+                          A new revision was uploaded after your earlier
+                          approval. Your prior approval no longer applies until
+                          faculty reviews and approves Revision #
+                          {item.submission.latestRevisionNumber}.
+                        </div>
+                      ) : null}
+
+                      {item.submission?.latestEvaluationFeedback ? (
+                        <div
+                          className={`rounded-xl px-3 py-2 text-xs ring-1 ${
+                            item.submission.status === "needs_correction"
+                              ? "bg-[#fffbeb] text-[#92400e] ring-[#f59e0b]/25"
+                              : "bg-white text-[#374151] ring-black/[0.05]"
+                          }`}
+                        >
+                          <strong>
+                            {item.submission.status === "needs_correction"
+                              ? "Correction Requested: "
+                              : "Faculty Remarks: "}
+                          </strong>
+                          {item.submission.latestEvaluationFeedback}
+                        </div>
+                      ) : null}
+
                       {item.revisions.map((rev) => (
                         <div
                           key={rev.id}

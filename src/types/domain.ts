@@ -223,6 +223,8 @@ export type SubmissionStatus =
   | "resubmitted"
   | "completed";
 
+export type EvaluationDecision = "completed" | "needs_correction";
+
 export interface Submission {
   id: string;
   activityId: string;
@@ -239,6 +241,20 @@ export interface Submission {
   status: SubmissionStatus;
   submittedAt: string;
   updatedAt: string;
+  latestEvaluationDecision?: EvaluationDecision | null;
+  latestEvaluationFeedback?: string | null;
+  latestEvaluationMarks?: number | null;
+  latestLabVerified?: boolean | null;
+  latestEvaluatedByUid?: string | null;
+  latestEvaluatedByName?: string | null;
+  latestEvaluatedAt?: string | null;
+  latestEvaluatedRevisionId?: string | null;
+  activeApprovalId?: string | null;
+  approvedRevisionId?: string | null;
+  approvedRevisionNumber?: number | null;
+  approvedAt?: string | null;
+  approvalDate?: string | null;
+  priorApprovalInvalidatedAt?: string | null;
 }
 
 export interface SubmissionRevision {
@@ -253,6 +269,76 @@ export interface SubmissionRevision {
   blobPathname: string;
   uploadedAt: string;
   uploadedByUid: string;
+}
+
+export type SignatureImageMimeType = "image/png" | "image/jpeg";
+
+export interface TeacherSignatureProfile {
+  id: string;
+  teacherId: string;
+  label: string;
+  mode: "draw" | "upload";
+  blobPathname: string;
+  mimeType: SignatureImageMimeType;
+  fileName: string;
+  fileSizeBytes: number;
+  version: number;
+  isPrototypeDemo: boolean;
+  status: EntityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ApprovalState = "active" | "superseded";
+
+export interface ApprovalRecord {
+  id: string;
+  submissionId: string;
+  revisionId: string;
+  revisionNumber: number;
+  activityId: string;
+  distributionId: string;
+  tenantId: string;
+  departmentId: string;
+  subjectOfferingId: string;
+  classId: string;
+  batchId?: string;
+  activityType: ActivityType;
+  studentId: string;
+  approvedByUid: string;
+  approvedByName: string;
+  approvedAt: string;
+  approvalDate: string;
+  state: ApprovalState;
+  supersededAt?: string | null;
+  supersededByRevisionId?: string | null;
+  labVerified?: boolean;
+  remarks?: string;
+  marks?: number | null;
+  signatureVersion?: number;
+  signatureBlobPathname?: string;
+  signatureMimeType?: SignatureImageMimeType;
+  signatureLabel?: string;
+}
+
+export type AuditAction =
+  | "signature_registered"
+  | "signature_replaced"
+  | "submission_approved"
+  | "submission_correction_requested"
+  | "submission_revision_invalidated_approval";
+
+export interface AuditEvent {
+  id: string;
+  action: AuditAction;
+  actorUid: string;
+  actorName: string;
+  tenantId?: string;
+  departmentId?: string;
+  targetType: "teacher_signature" | "submission" | "approval";
+  targetId: string;
+  metadata?: Record<string, string | number | boolean | null>;
+  createdAt: string;
 }
 
 export interface UserProfile {

@@ -223,13 +223,22 @@ async function StudentWorkspaceContent() {
               <p className="mt-1 text-xs text-[#6b7280]">
                 Open your coursework board to view published theory assignments and batch-specific practical journals.
               </p>
-              <Link
-                href="/student/work"
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-4 py-2 text-xs font-medium text-white hover:bg-[#2d2f34]"
-              >
-                Open My Work &amp; PDFs
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href="/student/work"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-4 py-2 text-xs font-medium text-white hover:bg-[#2d2f34]"
+                >
+                  Open My Work &amp; PDFs
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/student/index"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#e2e5ec] bg-white px-4 py-2 text-xs font-medium text-[#111318] hover:bg-[#f2f3f6]"
+                >
+                  View Practical Index
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>

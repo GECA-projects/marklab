@@ -125,6 +125,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Teacher signature profiles: private to the owning teacher or super-admin; writes server-only.
+    match /teacherSignatureProfiles/{teacherId} {
+      allow read: if isActiveUser() && (
+        request.auth.uid == teacherId || isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Immutable approval events: readable by owning student, approving faculty, or super-admin; writes server-only.
+    match /approvals/{approvalId} {
+      allow read: if isActiveUser() && (
+        resource.data.studentId == request.auth.uid ||
+        resource.data.approvedByUid == request.auth.uid ||
+        isSuperAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Audit trail: server-only writes, super-admin reads.
+    match /auditEvents/{eventId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

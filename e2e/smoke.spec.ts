@@ -391,4 +391,211 @@ test.describe("MarkLab Phase 1 & 2 E2E verification", () => {
 
     await assertCleanRuntime(page, watchers);
   });
+
+  test("Phase 4 golden path: My Signature -> correction request -> resubmit -> index Approve with signature & date -> post-approval revision invalidation", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const password = getDemoPassword();
+    const watchers = attachRuntimeWatchers(page);
+    const suffix = Date.now().toString().slice(-4);
+    const practicalTitle = `Phase4 Eval Lab ${suffix}`;
+
+    // Minimal valid 1x1 PNG image for My Signature upload
+    const validPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+
+    // 1. Practical teacher registers/updates My Signature and publishes a practical
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/settings");
+    await expect(
+      page.getByRole("heading", { name: /Teacher Settings/ }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Upload PNG / JPEG" }).click();
+    await page.locator("#sig-file").setInputFiles({
+      name: "demo-sig.png",
+      mimeType: "image/png",
+      buffer: validPng,
+    });
+    const confirmBox = page.locator('input[type="checkbox"]');
+    if ((await confirmBox.count()) > 0) {
+      await confirmBox.check();
+    }
+    await page
+      .getByRole("button", {
+        name: /Save My Signature|Replace Saved Signature/,
+      })
+      .click();
+    await expect(page.getByText(/Signature saved cleanly/)).toBeVisible();
+    await expect(page.getByText(/Ready for practical index approvals/)).toBeVisible();
+
+    await page.goto("/teacher/activities");
+    await page.getByLabel("Practical Aim / Title").fill(practicalTitle);
+    await page
+      .getByLabel("Master Instructions")
+      .fill("Implement operator overloading and submit scanned PDF.");
+    await page
+      .getByRole("button", { name: "Publish Master Practical" })
+      .click();
+    await expect(page.getByText("Published successfully.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 2. Student A uploads Revision #1 PDF
+    await signInThroughUi(page, "bt25f06f001@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const pracCard1 = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await expect(pracCard1).toBeVisible();
+    await pracCard1.locator('input[type="file"]').setInputFiles({
+      name: `rev1-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%Rev 1\n", "utf8"),
+    });
+    await pracCard1.getByRole("button", { name: "Upload PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #1\)/),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 3. Theory teacher cannot evaluate or access Practical teacher's evaluation queue
+    await signInThroughUi(page, "teacher.theory@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/evaluations");
+    await expect(page.getByText(practicalTitle)).toHaveCount(0);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 4. Practical teacher requests corrections on Revision #1
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/evaluations");
+    const queueCard1 = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await expect(queueCard1).toBeVisible();
+    await queueCard1
+      .getByPlaceholder(/Optional approval remarks/i)
+      .fill("Include sample output page and resubmit.");
+    await queueCard1.getByRole("button", { name: "Request Corrections" }).click();
+    await expect(
+      page.getByText("Correction feedback sent to the student."),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 5. Student A sees correction feedback and resubmits Revision #2
+    await signInThroughUi(page, "bt25f06f001@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/work");
+    const pracCard2 = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await expect(
+      pracCard2.getByText(/Include sample output page and resubmit\./),
+    ).toBeVisible();
+    await pracCard2.locator('input[type="file"]').setInputFiles({
+      name: `rev2-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%Rev 2\n", "utf8"),
+    });
+    await pracCard2.getByRole("button", { name: "Resubmit PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #2\)/),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 6. Practical teacher approves directly inside Student Practical Index signature column
+    await signInThroughUi(page, "teacher.practical@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/teacher/);
+    await page.goto("/teacher/evaluations");
+    await page
+      .getByRole("button", { name: /Student Practical Indexes/ })
+      .click();
+    const indexRow = page.locator("tr").filter({ hasText: practicalTitle });
+    await expect(indexRow).toBeVisible();
+    await indexRow.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(
+      page.getByText(/Submission approved as Completed/),
+    ).toBeVisible();
+    await expect(indexRow.getByText(/Approved: \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    await expect(indexRow.locator("img")).toBeVisible();
+
+    // Persistence across reload
+    await page.reload();
+    await page
+      .getByRole("button", { name: /Student Practical Indexes/ })
+      .click();
+    const reloadedRow = page.locator("tr").filter({ hasText: practicalTitle });
+    await expect(reloadedRow.getByText(/Approved: \d{4}-\d{2}-\d{2}/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 7. Student A views Digital Practical Index -> sees saved teacher signature + approval date,
+    // and uploading Revision #3 invalidates prior approval
+    await signInThroughUi(page, "bt25f06f001@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    await page.goto("/student/index");
+    const stuIndexRow = page.locator("tr").filter({ hasText: practicalTitle });
+    await expect(stuIndexRow).toBeVisible();
+    await expect(stuIndexRow.getByText("Completed")).toBeVisible();
+    await expect(stuIndexRow.getByText(/Approved: \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    const sigSrc = await stuIndexRow.locator("img").getAttribute("src");
+    expect(sigSrc).toBeTruthy();
+
+    const sigRes = await page.request.get(sigSrc!);
+    expect(sigRes.status()).toBe(200);
+    expect(sigRes.headers()["content-type"]).toContain("image/png");
+
+    // Post-approval Revision #3 invalidates prior approval rather than keeping it
+    await page.goto("/student/work");
+    const pracCard3 = page
+      .locator(".bento-card")
+      .filter({ hasText: practicalTitle });
+    await pracCard3.locator('input[type="file"]').setInputFiles({
+      name: `rev3-${suffix}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%Rev 3\n", "utf8"),
+    });
+    await pracCard3.getByRole("button", { name: "Resubmit PDF" }).click();
+    await expect(
+      page.getByText(/Uploaded PDF successfully \(Revision #3\)/),
+    ).toBeVisible();
+    await expect(
+      pracCard3.getByText(/prior approval no longer applies/i),
+    ).toBeVisible();
+
+    await page.goto("/student/index");
+    const invalidatedRow = page
+      .locator("tr")
+      .filter({ hasText: practicalTitle });
+    await expect(
+      invalidatedRow.getByText(/Re-approval Required/i),
+    ).toBeVisible();
+    await expect(invalidatedRow.locator("img")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 8. Student B cannot fetch Student A's approval signature asset
+    await signInThroughUi(page, "bt25f06f002@geca.ac.in", password);
+    await expect(page).toHaveURL(/\/student/);
+    const forbiddenSigRes = await page.request.get(sigSrc!);
+    expect(forbiddenSigRes.status()).toBe(403);
+
+    await assertCleanRuntime(page, watchers);
+  });
 });

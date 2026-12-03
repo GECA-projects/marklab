@@ -13,8 +13,10 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
+  PenTool,
   ShieldCheck,
   Users,
   X,
@@ -33,6 +35,9 @@ type NavIconType =
   | "onboarding"
   | "roster"
   | "activities"
+  | "evaluations"
+  | "settings"
+  | "index"
   | "work"
   | "teacher"
   | "student";
@@ -65,6 +70,12 @@ function NavIcon({ icon }: { icon: NavIconType }) {
       return <FileSpreadsheet className="h-4 w-4" />;
     case "activities":
       return <ClipboardCheck className="h-4 w-4" />;
+    case "evaluations":
+      return <FileCheck2 className="h-4 w-4" />;
+    case "settings":
+      return <PenTool className="h-4 w-4" />;
+    case "index":
+      return <ListChecks className="h-4 w-4" />;
     case "work":
       return <FileCheck2 className="h-4 w-4" />;
     case "teacher":
@@ -139,6 +150,18 @@ export function AppShell({
         dotColor: "#f62a7c",
       },
       {
+        href: "/teacher/evaluations",
+        label: "Evaluate & Index",
+        icon: "evaluations",
+        dotColor: "#16b33e",
+      },
+      {
+        href: "/teacher/settings",
+        label: "My Signature",
+        icon: "settings",
+        dotColor: "#146ef5",
+      },
+      {
         href: "/teacher/roster",
         label: "Student Roster",
         icon: "roster",
@@ -166,6 +189,12 @@ export function AppShell({
         label: "My Work & PDFs",
         icon: "work",
         dotColor: "#16b33e",
+      },
+      {
+        href: "/student/index",
+        label: "Practical Index",
+        icon: "index",
+        dotColor: "#146ef5",
       },
     );
   }
@@ -413,7 +442,7 @@ export function AppShell({
 
               <nav
                 aria-label="Top workspace navigation"
-                className="hidden items-center gap-1.5 sm:flex"
+                className="hidden flex-wrap items-center gap-1.5 sm:flex"
               >
                 {(activePortal === "admin" ||
                 activePortal === "teacher" ||

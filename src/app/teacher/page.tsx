@@ -46,16 +46,25 @@ async function TeacherWorkspaceContent() {
               Only subject offerings and batch scopes allocated to you appear here.
             </p>
           </div>
-          <Link
-            href="/teacher/activities"
-            className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#2d2f34]"
-          >
-            <span>
-              {scopedOfferings.length} Assigned Offering
-              {scopedOfferings.length === 1 ? "" : "s"} · Publish Work
-            </span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/teacher/evaluations"
+              className="inline-flex items-center gap-2 rounded-full border border-[#e2e5ec] bg-white px-4 py-2.5 text-xs font-medium text-[#111318] transition-colors hover:bg-[#f2f3f6]"
+            >
+              <span>Evaluate &amp; Approve Index</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              href="/teacher/activities"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1a1b1e] px-5 py-2.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#2d2f34]"
+            >
+              <span>
+                {scopedOfferings.length} Assigned Offering
+                {scopedOfferings.length === 1 ? "" : "s"} · Publish Work
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
         {/* 3 KPI Scope Cards */}

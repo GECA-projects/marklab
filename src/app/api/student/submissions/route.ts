@@ -102,9 +102,11 @@ export async function POST(request: Request) {
     const subRef = db.collection("submissions").doc(submissionId);
     const existingSubSnap = await subRef.get();
 
-    const prevRevNum = existingSubSnap.exists
-      ? ((existingSubSnap.data() as Submission).latestRevisionNumber ?? 0)
-      : 0;
+    const existingSub = existingSubSnap.exists
+      ? (existingSubSnap.data() as Submission)
+      : null;
+
+    const prevRevNum = existingSub?.latestRevisionNumber ?? 0;
     const nextRevNum = prevRevNum + 1;
     const revisionId = `${submissionId}-r${nextRevNum}`;
 
@@ -121,6 +123,17 @@ export async function POST(request: Request) {
       uploadedAt: now,
       uploadedByUid: auth.session.uid,
     };
+
+    const existingActiveApprovalsSnap = await db
+      .collection("approvals")
+      .where("submissionId", "==", submissionId)
+      .where("state", "==", "active")
+      .get();
+
+    const hadPriorApproval =
+      !existingActiveApprovalsSnap.empty ||
+      Boolean(existingSub?.activeApprovalId) ||
+      existingSub?.status === "completed";
 
     const submission: Submission = {
       id: submissionId,
@@ -140,12 +153,57 @@ export async function POST(request: Request) {
       status: nextRevNum > 1 ? "resubmitted" : "submitted",
       submittedAt: now,
       updatedAt: now,
+      latestEvaluationDecision: null,
+      latestEvaluationFeedback: null,
+      latestEvaluationMarks: null,
+      latestLabVerified: null,
+      activeApprovalId: null,
+      approvedRevisionId: null,
+      approvedRevisionNumber: null,
+      approvedAt: null,
+      approvalDate: null,
+      priorApprovalInvalidatedAt: hadPriorApproval
+        ? now
+        : (existingSub?.priorApprovalInvalidatedAt ?? null),
     };
 
-    await Promise.all([
-      db.collection("submissionRevisions").doc(revisionId).set(revision),
-      subRef.set(submission, { merge: true }),
-    ]);
+    const batch = db.batch();
+    batch.set(db.collection("submissionRevisions").doc(revisionId), revision);
+    batch.set(subRef, submission, { merge: true });
+
+    for (const appDoc of existingActiveApprovalsSnap.docs) {
+      batch.set(
+        appDoc.ref,
+        {
+          state: "superseded",
+          supersededAt: now,
+          supersededByRevisionId: revisionId,
+        },
+        { merge: true },
+      );
+    }
+
+    if (hadPriorApproval) {
+      const auditId = `audit-${revisionId}-superseded`;
+      batch.set(db.collection("auditEvents").doc(auditId), {
+        id: auditId,
+        action: "submission_revision_invalidated_approval",
+        actorUid: auth.session.uid,
+        actorName: auth.session.displayName,
+        tenantId: activity.tenantId,
+        departmentId: activity.departmentId,
+        targetType: "submission",
+        targetId: submissionId,
+        metadata: {
+          newRevisionId: revisionId,
+          newRevisionNumber: nextRevNum,
+          supersededCount: existingActiveApprovalsSnap.size,
+        },
+        createdAt: now,
+      });
+    }
+
+    await batch.commit();
 
     return NextResponse.json(
       { ok: true, submission, revision },
