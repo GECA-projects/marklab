@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { slugifyId } from "@/lib/auth/teacher-scope";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import { getAdminDb } from "@/lib/firebase/admin";
@@ -14,7 +15,7 @@ import type {
 } from "@/types/domain";
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["student"]);
+  const auth = await requireApiAuth(["student"], { request, rateLimitTier: "upload" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -220,6 +221,7 @@ export async function POST(request: Request) {
     }
 
     await batch.commit();
+    invalidateDataCaches();
 
     return NextResponse.json(
       { ok: true, submission, revision },

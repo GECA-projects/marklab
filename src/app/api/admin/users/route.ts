@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import {
+  invalidateAuthSessionCache,
+  invalidateDataCaches,
+} from "@/lib/cache/server-cache";
 import { slugifyId } from "@/lib/auth/teacher-scope";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { createUserSchema, updateUserSchema } from "@/lib/validation/phase2";
@@ -34,7 +38,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -175,6 +179,8 @@ export async function POST(request: Request) {
         .set(enrollment, { merge: true });
     }
 
+    invalidateDataCaches();
+    invalidateAuthSessionCache(uid);
     return NextResponse.json(
       { ok: true, user: userProfile, membership, enrollment },
       { status: 201 },
@@ -187,7 +193,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -278,6 +284,8 @@ export async function PATCH(request: Request) {
       }
     }
 
+    invalidateDataCaches();
+    invalidateAuthSessionCache(input.uid);
     return NextResponse.json({ ok: true, uid: input.uid });
   } catch (error) {
     const message =

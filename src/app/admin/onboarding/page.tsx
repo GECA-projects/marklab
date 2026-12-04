@@ -6,15 +6,19 @@ import {
 } from "@/components/hod/onboarding-queue";
 import { AppShell } from "@/components/layout/app-shell";
 import { requireServerRole } from "@/lib/auth/session";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { loadAcademicSnapshot } from "@/lib/data/academic-store";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { TeacherOnboardingRequest } from "@/types/domain";
 
 async function AdminOnboardingContent() {
   const session = await requireServerRole(["admin"]);
-  const [snapshot, reqSnap] = await Promise.all([
+  const [snapshot, reqDocs] = await Promise.all([
     loadAcademicSnapshot(),
-    getAdminDb().collection("teacherOnboardingRequests").get(),
+    cachedAsync("onboarding-requests", 30_000, async () => {
+      const snap = await getAdminDb().collection("teacherOnboardingRequests").get();
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as TeacherOnboardingRequest);
+    }),
   ]);
 
   const deptMap = new Map(snapshot.departments.map((d) => [d.id, d]));
@@ -22,8 +26,7 @@ async function AdminOnboardingContent() {
   const clsMap = new Map(snapshot.classes.map((c) => [c.id, c]));
   const subjMap = new Map(snapshot.subjects.map((s) => [s.id, s]));
 
-  const requests: EnrichedOnboardingRequest[] = reqSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as TeacherOnboardingRequest)
+  const requests: EnrichedOnboardingRequest[] = [...reqDocs]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((r) => {
       const dept = deptMap.get(r.departmentId);

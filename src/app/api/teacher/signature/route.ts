@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { uploadPrivateAsset } from "@/lib/storage/pdf-storage";
 import {
@@ -51,7 +52,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["teacher", "hod"]);
+  const auth = await requireApiAuth(["teacher", "hod"], { request, rateLimitTier: "upload" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -174,6 +175,7 @@ export async function POST(request: Request) {
       db.collection("auditEvents").doc(auditId).set(auditEvent),
     ]);
 
+    invalidateDataCaches();
     return NextResponse.json(
       { ok: true, profile: sanitizeProfile(profile) },
       { status: existing ? 200 : 201 },

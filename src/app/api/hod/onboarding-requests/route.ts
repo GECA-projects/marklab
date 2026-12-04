@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import {
+  invalidateAuthSessionCache,
+  invalidateDataCaches,
+} from "@/lib/cache/server-cache";
 import { slugifyId } from "@/lib/auth/teacher-scope";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { reviewOnboardingRequestSchema } from "@/lib/validation/phase25";
@@ -47,7 +51,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["admin", "hod"]);
+  const auth = await requireApiAuth(["admin", "hod"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   const deptScope = getAuthorizedDeptIds(auth.session);
@@ -114,6 +118,7 @@ export async function POST(request: Request) {
         ...(input.reviewNote ? { reviewNote: input.reviewNote } : {}),
         updatedAt: now,
       });
+      invalidateDataCaches();
       return NextResponse.json({ ok: true, status: "rejected" });
     }
 
@@ -207,6 +212,8 @@ export async function POST(request: Request) {
       }),
     ]);
 
+    invalidateDataCaches();
+    invalidateAuthSessionCache();
     return NextResponse.json({
       ok: true,
       status: "approved",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { slugifyId } from "@/lib/auth/teacher-scope";
 import { getAdminDb } from "@/lib/firebase/admin";
 import {
@@ -50,7 +51,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -182,6 +183,7 @@ export async function POST(request: Request) {
         .collection("teachingAllocations")
         .doc(id)
         .set(allocation, { merge: true });
+      invalidateDataCaches();
       return NextResponse.json(
         { ok: true, item: allocation },
         { status: 201 },
@@ -267,6 +269,7 @@ export async function POST(request: Request) {
       }),
     ]);
 
+    invalidateDataCaches();
     return NextResponse.json({ ok: true, item: enrollment }, { status: 201 });
   } catch (error) {
     const message =
@@ -276,7 +279,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -308,6 +311,7 @@ export async function PATCH(request: Request) {
         ),
         updatedAt: now,
       });
+      invalidateDataCaches();
       return NextResponse.json({ ok: true, id });
     }
 

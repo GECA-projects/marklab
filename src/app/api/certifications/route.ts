@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import {
   authorizeIndexCertificationActor,
   checkPracticalIndexCertificationEligibility,
@@ -30,7 +31,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["hod", "admin", "pa"]);
+  const auth = await requireApiAuth(["hod", "admin", "pa"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -213,6 +214,7 @@ export async function POST(request: Request) {
     );
     writeBatch.set(db.collection("auditEvents").doc(auditId), auditEvent);
     await writeBatch.commit();
+    invalidateDataCaches();
 
     return NextResponse.json(
       {

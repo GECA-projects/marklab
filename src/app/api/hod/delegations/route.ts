@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import {
+  invalidateAuthSessionCache,
+  invalidateDataCaches,
+} from "@/lib/cache/server-cache";
 import { authorizeIndexCertificationActor } from "@/lib/certification/eligibility";
 import { getAdminDb } from "@/lib/firebase/admin";
 import {
@@ -47,7 +51,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["hod", "admin"]);
+  const auth = await requireApiAuth(["hod", "admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -186,6 +190,8 @@ export async function POST(request: Request) {
       db.collection("auditEvents").doc(auditId).set(auditEvent),
     ]);
 
+    invalidateDataCaches();
+    invalidateAuthSessionCache();
     return NextResponse.json({ ok: true, delegation }, { status: 201 });
   } catch (error) {
     const message =
@@ -195,7 +201,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["hod", "admin"]);
+  const auth = await requireApiAuth(["hod", "admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -265,6 +271,8 @@ export async function PATCH(request: Request) {
       db.collection("auditEvents").doc(auditId).set(auditEvent),
     ]);
 
+    invalidateDataCaches();
+    invalidateAuthSessionCache();
     return NextResponse.json({
       ok: true,
       delegation: { ...delegation, ...updated },

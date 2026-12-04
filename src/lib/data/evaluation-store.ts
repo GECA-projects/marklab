@@ -6,6 +6,7 @@ import {
 } from "@/lib/data/academic-store";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import { resolveCurrentActiveApproval } from "@/lib/evaluation/approval-logic";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
@@ -147,7 +148,8 @@ export interface TeacherEvaluationContext {
 export async function loadTeacherEvaluationContext(
   teacherId: string,
 ): Promise<TeacherEvaluationContext> {
-  const db = getAdminDb();
+  return cachedAsync(`teacher-evaluations:${teacherId}`, 20_000, async () => {
+    const db = getAdminDb();
   const [offerings, sigSnap] = await Promise.all([
     loadTeacherScopedOfferings(teacherId),
     db.collection("teacherSignatureProfiles").doc(teacherId).get(),
@@ -465,6 +467,7 @@ export async function loadTeacherEvaluationContext(
     queueItems,
     practicalIndexes,
   };
+  });
 }
 
 export interface StudentPracticalIndexContext {
@@ -476,7 +479,8 @@ export interface StudentPracticalIndexContext {
 export async function loadStudentPracticalIndexContext(
   studentId: string,
 ): Promise<StudentPracticalIndexContext> {
-  const db = getAdminDb();
+  return cachedAsync(`student-index:${studentId}`, 20_000, async () => {
+    const db = getAdminDb();
   const [enrollments, userSnap] = await Promise.all([
     loadStudentScopedEnrollments(studentId),
     db.collection("users").doc(studentId).get(),
@@ -649,4 +653,5 @@ export async function loadStudentPracticalIndexContext(
     studentEmail: user?.email ?? "",
     indexes,
   };
+  });
 }

@@ -7,6 +7,7 @@ import {
   type OfferingOption,
 } from "@/components/teacher/roster-manager";
 import { requireServerRole } from "@/lib/auth/session";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import {
   loadAcademicSnapshot,
   loadTeacherScopedOfferings,
@@ -16,10 +17,13 @@ import type { ApprovedStudentRosterEntry } from "@/types/domain";
 
 async function TeacherRosterContent() {
   const session = await requireServerRole(["teacher", "hod"]);
-  const [scoped, snapshot, rosterSnap] = await Promise.all([
+  const [scoped, snapshot, rosterDocs] = await Promise.all([
     loadTeacherScopedOfferings(session.uid),
     loadAcademicSnapshot(),
-    getAdminDb().collection("approvedStudentRoster").get(),
+    cachedAsync("roster-entries", 30_000, async () => {
+      const snap = await getAdminDb().collection("approvedStudentRoster").get();
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ApprovedStudentRosterEntry);
+    }),
   ]);
 
   const clsMap = new Map(snapshot.classes.map((c) => [c.id, c]));
@@ -55,8 +59,7 @@ async function TeacherRosterContent() {
   }
 
   const allowedOfferingIds = new Set(offeringOptionMap.keys());
-  const entries: EnrichedRosterEntry[] = rosterSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as ApprovedStudentRosterEntry)
+  const entries: EnrichedRosterEntry[] = rosterDocs
     .filter((e) => allowedOfferingIds.has(e.subjectOfferingId))
     .map((e) => {
       const batch = batchMap.get(e.batchId);

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { slugifyId } from "@/lib/auth/teacher-scope";
+import {
+  invalidateAuthSessionCache,
+  invalidateDataCaches,
+} from "@/lib/cache/server-cache";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { studentActivationSchema } from "@/lib/validation/phase25";
 import type {
   AcademicClass,
@@ -12,6 +17,9 @@ import type {
 } from "@/types/domain";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit({ request, tier: "auth" });
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const parsed = studentActivationSchema.safeParse(body);
@@ -164,6 +172,9 @@ export async function POST(request: Request) {
           .set(enrollment, { merge: true }),
       ]);
     }
+
+    invalidateDataCaches();
+    invalidateAuthSessionCache();
 
     return NextResponse.json(
       {

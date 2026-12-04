@@ -3,6 +3,7 @@ import { loadTeacherScopedOfferings } from "@/lib/data/academic-store";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import { resolveCurrentActiveApproval } from "@/lib/evaluation/approval-logic";
 import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import type {
   Activity,
   ActivityDistribution,
@@ -86,7 +87,8 @@ export interface TeacherBatchTrackerContext {
 export async function loadTeacherBatchTrackerContext(
   teacherId: string,
 ): Promise<TeacherBatchTrackerContext> {
-  const offerings = await loadTeacherScopedOfferings(teacherId);
+  return cachedAsync(`teacher-tracker:${teacherId}`, 20_000, async () => {
+    const offerings = await loadTeacherScopedOfferings(teacherId);
   if (offerings.length === 0) {
     return { groups: [], flags: [] };
   }
@@ -326,4 +328,5 @@ export async function loadTeacherBatchTrackerContext(
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return { groups, flags };
+  });
 }

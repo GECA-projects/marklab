@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { loadTeacherScopedOfferings } from "@/lib/data/academic-store";
 import { loadTeacherEvaluationContext } from "@/lib/data/evaluation-store";
 import {
@@ -31,7 +32,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["teacher", "hod"]);
+  const auth = await requireApiAuth(["teacher", "hod"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -259,6 +260,7 @@ export async function POST(request: Request) {
       writeBatch.set(db.collection("auditEvents").doc(auditId), auditEvent);
 
       await writeBatch.commit();
+      invalidateDataCaches();
 
       return NextResponse.json({
         ok: true,
@@ -312,6 +314,7 @@ export async function POST(request: Request) {
     writeBatch.set(subSnap.ref, updatedSubmissionFields, { merge: true });
     writeBatch.set(db.collection("auditEvents").doc(auditId), auditEvent);
     await writeBatch.commit();
+    invalidateDataCaches();
 
     return NextResponse.json({
       ok: true,

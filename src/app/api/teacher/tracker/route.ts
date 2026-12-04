@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { loadTeacherBatchTrackerContext } from "@/lib/data/tracker-store";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { resolveFlagSchema } from "@/lib/validation/phase5";
@@ -14,7 +15,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["teacher", "hod"]);
+  const auth = await requireApiAuth(["teacher", "hod"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -54,6 +55,7 @@ export async function PATCH(request: Request) {
       { merge: true },
     );
 
+    invalidateDataCaches();
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message =

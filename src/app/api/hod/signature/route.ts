@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { uploadPrivateAsset } from "@/lib/storage/pdf-storage";
 import {
@@ -24,7 +25,7 @@ function canManageDepartmentHod(
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["hod", "admin"]);
+  const auth = await requireApiAuth(["hod", "admin"], { request, rateLimitTier: "upload" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -177,6 +178,7 @@ export async function POST(request: Request) {
       db.collection("auditEvents").doc(auditId).set(auditEvent),
     ]);
 
+    invalidateDataCaches();
     return NextResponse.json(
       {
         ok: true,

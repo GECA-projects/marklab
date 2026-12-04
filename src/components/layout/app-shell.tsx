@@ -311,6 +311,7 @@ export function AppShell({
       <div className="space-y-6">
         {/* Brand Pill */}
         <Link
+          prefetch={false}
           href={
             activePortal === "admin"
               ? "/admin"
@@ -350,6 +351,7 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
                     "flex items-center justify-between rounded-full px-4 py-2.5 text-sm font-medium transition-all",
@@ -383,6 +385,7 @@ export function AppShell({
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
                     "flex items-center justify-between rounded-full px-4 py-2 text-xs font-medium transition-all",
@@ -494,6 +497,7 @@ export function AppShell({
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={false}
                       className={cn(
                         "rounded-full px-4 py-2 text-xs font-medium transition-all",
                         isActive

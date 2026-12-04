@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
 import { slugifyId } from "@/lib/auth/teacher-scope";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { loadAcademicSnapshot } from "@/lib/data/academic-store";
 import { getAdminDb } from "@/lib/firebase/admin";
 import {
@@ -72,7 +73,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -206,6 +207,7 @@ export async function POST(request: Request) {
     }
 
     await ref.set(record);
+    invalidateDataCaches();
     return NextResponse.json({ ok: true, item: record }, { status: 201 });
   } catch (error) {
     const message =
@@ -215,7 +217,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["admin"]);
+  const auth = await requireApiAuth(["admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -267,6 +269,7 @@ export async function PATCH(request: Request) {
     };
 
     await ref.update(updates);
+    invalidateDataCaches();
     return NextResponse.json({ ok: true, id, updates });
   } catch (error) {
     const message =

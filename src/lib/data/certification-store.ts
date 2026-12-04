@@ -1,4 +1,5 @@
 import { canTeacherAccessBatch } from "@/lib/auth/teacher-scope";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { authorizeIndexCertificationActor } from "@/lib/certification/eligibility";
 import { isDistributionVisibleToStudent } from "@/lib/data/activity-store";
 import {
@@ -342,7 +343,8 @@ export async function loadStudentOfferingIndexDetail(
 export async function loadCertificationWorkspaceContext(
   session: AuthSession,
 ): Promise<CertificationWorkspaceContext> {
-  const db = getAdminDb();
+  return cachedAsync(`cert-workspace:${session.uid}`, 30_000, async () => {
+    const db = getAdminDb();
   const [deptsSnap, delegationsSnap] = await Promise.all([
     db.collection("departments").where("status", "==", "active").get(),
     db.collection("certificationDelegations").get(),
@@ -732,10 +734,12 @@ export async function loadCertificationWorkspaceContext(
     candidates,
     auditSummary,
   };
+  });
 }
 
 export async function loadAdminOverviewMetrics() {
-  const db = getAdminDb();
+  return cachedAsync("admin-overview", 45_000, async () => {
+    const db = getAdminDb();
   const [
     tenantsSnap,
     departmentsSnap,
@@ -817,4 +821,5 @@ export async function loadAdminOverviewMetrics() {
       pendingFacultyRequests,
     },
   };
+  });
 }

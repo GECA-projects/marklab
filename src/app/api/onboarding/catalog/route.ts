@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import type {
   AcademicClass,
   AcademicSession,
@@ -9,8 +11,12 @@ import type {
   Tenant,
 } from "@/types/domain";
 
-export async function GET() {
-  const db = getAdminDb();
+export async function GET(request: Request) {
+  const limited = enforceRateLimit({ request, tier: "public" });
+  if (limited) return limited;
+
+  const payload = await cachedAsync("onboarding-catalog", 60_000, async () => {
+    const db = getAdminDb();
   const [
     tenantsSnap,
     deptsSnap,
@@ -72,7 +78,7 @@ export async function GET() {
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
-  return NextResponse.json({
+  return {
     tenants: tenants.map((t) => ({
       id: t.id,
       name: t.name,
@@ -85,5 +91,8 @@ export async function GET() {
       shortCode: d.shortCode,
     })),
     offerings,
+  };
   });
+
+  return NextResponse.json(payload);
 }

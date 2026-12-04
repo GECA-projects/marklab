@@ -8,12 +8,16 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from "@/lib/auth/rbac";
 import { loadAuthSessionForUid } from "@/lib/auth/session";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 const createSessionSchema = z.object({
   idToken: z.string().min(10, "Missing Firebase ID token."),
 });
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit({ request, tier: "auth" });
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const parsed = createSessionSchema.safeParse(body);

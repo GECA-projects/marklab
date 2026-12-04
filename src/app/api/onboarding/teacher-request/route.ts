@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { slugifyId } from "@/lib/auth/teacher-scope";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { teacherOnboardingRequestSchema } from "@/lib/validation/phase25";
 import type {
   Department,
@@ -10,6 +12,9 @@ import type {
 } from "@/types/domain";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit({ request, tier: "auth" });
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const parsed = teacherOnboardingRequestSchema.safeParse(body);
@@ -157,6 +162,7 @@ export async function POST(request: Request) {
     };
 
     await db.collection("teacherOnboardingRequests").doc(requestId).set(reqDoc);
+    invalidateDataCaches();
 
     return NextResponse.json(
       {

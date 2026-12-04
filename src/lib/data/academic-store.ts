@@ -1,3 +1,4 @@
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
@@ -37,7 +38,8 @@ function mapDocs<T>(
 }
 
 export async function loadAcademicSnapshot(): Promise<AcademicSnapshot> {
-  const db = getAdminDb();
+  return cachedAsync("academic-snapshot", 60_000, async () => {
+    const db = getAdminDb();
 
   const [
     tenantsSnap,
@@ -81,6 +83,7 @@ export async function loadAcademicSnapshot(): Promise<AcademicSnapshot> {
     users: usersSnap.docs.map((d) => d.data() as UserProfile),
     memberships: mapDocs<Membership>(membershipsSnap.docs),
   };
+  });
 }
 
 export interface ScopedTeacherOfferingItem {
@@ -97,7 +100,8 @@ export interface ScopedTeacherOfferingItem {
 export async function loadTeacherScopedOfferings(
   teacherId: string,
 ): Promise<ScopedTeacherOfferingItem[]> {
-  const db = getAdminDb();
+  return cachedAsync(`teacher-offerings:${teacherId}`, 30_000, async () => {
+    const db = getAdminDb();
   const allocationsSnap = await db
     .collection("teachingAllocations")
     .where("teacherId", "==", teacherId)
@@ -194,6 +198,7 @@ export async function loadTeacherScopedOfferings(
   }
 
   return items;
+  });
 }
 
 export interface ScopedStudentEnrollmentItem {
@@ -211,7 +216,8 @@ export interface ScopedStudentEnrollmentItem {
 export async function loadStudentScopedEnrollments(
   studentId: string,
 ): Promise<ScopedStudentEnrollmentItem[]> {
-  const db = getAdminDb();
+  return cachedAsync(`student-enrollments:${studentId}`, 30_000, async () => {
+    const db = getAdminDb();
   const enrollmentsSnap = await db
     .collection("studentEnrollments")
     .where("studentId", "==", studentId)
@@ -297,4 +303,5 @@ export async function loadStudentScopedEnrollments(
   }
 
   return result;
+  });
 }

@@ -2,6 +2,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { cachedAsync } from "@/lib/cache/server-cache";
+import {
+  enforceRateLimit,
+  type RateLimitTier,
+} from "@/lib/security/rate-limit";
 import {
   deriveUserRoles,
   hasAnyRole,
@@ -21,8 +26,9 @@ import type {
 export async function loadAuthSessionForUid(
   uid: string,
 ): Promise<AuthSession | null> {
-  const db = getAdminDb();
-  const userSnap = await db.collection("users").doc(uid).get();
+  return cachedAsync(`auth-session:${uid}`, 20_000, async () => {
+    const db = getAdminDb();
+    const userSnap = await db.collection("users").doc(uid).get();
 
   if (!userSnap.exists) {
     return null;
@@ -106,6 +112,7 @@ export async function loadAuthSessionForUid(
     memberships,
     activeContextLabel,
   };
+  });
 }
 
 export async function getServerSession(): Promise<AuthSession | null> {
@@ -151,6 +158,7 @@ export type ApiAuthResult =
 
 export async function requireApiAuth(
   allowedRoles?: readonly WorkspaceRole[],
+  options?: { request?: Request | null; rateLimitTier?: RateLimitTier },
 ): Promise<ApiAuthResult> {
   const session = await getServerSession();
 
@@ -172,6 +180,15 @@ export async function requireApiAuth(
         { status: 403 },
       ),
     };
+  }
+
+  const rateLimitResponse = enforceRateLimit({
+    request: options?.request,
+    tier: options?.rateLimitTier ?? "read",
+    identifier: session.uid,
+  });
+  if (rateLimitResponse) {
+    return { ok: false, response: rateLimitResponse };
   }
 
   return { ok: true, session };

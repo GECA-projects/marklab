@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiAuth } from "@/lib/auth/session";
+import { invalidateDataCaches } from "@/lib/cache/server-cache";
 import { slugifyId } from "@/lib/auth/teacher-scope";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { parseRosterSpreadsheet } from "@/lib/roster/excel-parser";
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiAuth(["teacher", "hod", "admin"]);
+  const auth = await requireApiAuth(["teacher", "hod", "admin"], { request, rateLimitTier: "upload" });
   if (!auth.ok) return auth.response;
 
   try {
@@ -291,6 +292,7 @@ export async function POST(request: Request) {
       }),
     );
 
+    invalidateDataCaches();
     return NextResponse.json(
       {
         ok: true,
@@ -313,7 +315,7 @@ const patchRosterSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiAuth(["teacher", "hod", "admin"]);
+  const auth = await requireApiAuth(["teacher", "hod", "admin"], { request, rateLimitTier: "write" });
   if (!auth.ok) return auth.response;
 
   const body = await request.json();
@@ -348,5 +350,6 @@ export async function PATCH(request: Request) {
     status: parsed.data.status,
     updatedAt: new Date().toISOString(),
   });
+  invalidateDataCaches();
   return NextResponse.json({ ok: true });
 }

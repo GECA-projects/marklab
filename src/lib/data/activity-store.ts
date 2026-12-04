@@ -9,6 +9,7 @@ import {
   type ScopedTeacherOfferingItem,
 } from "@/lib/data/academic-store";
 import { fetchDocsByIds, queryFieldIn } from "@/lib/data/firestore-helpers";
+import { cachedAsync } from "@/lib/cache/server-cache";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   Activity,
@@ -93,7 +94,8 @@ export interface TeacherPublishingContext {
 export async function loadTeacherPublishingContext(
   teacherId: string,
 ): Promise<TeacherPublishingContext> {
-  const offerings = await loadTeacherScopedOfferings(teacherId);
+  return cachedAsync(`teacher-publishing:${teacherId}`, 20_000, async () => {
+    const offerings = await loadTeacherScopedOfferings(teacherId);
   if (offerings.length === 0) {
     return { offerings: [], studentsByClass: {}, activities: [] };
   }
@@ -271,6 +273,7 @@ export async function loadTeacherPublishingContext(
     studentsByClass,
     activities,
   };
+  });
 }
 
 export interface StudentAssignedActivityItem {
@@ -293,7 +296,8 @@ export interface StudentWorkContext {
 export async function loadStudentWorkContext(
   studentId: string,
 ): Promise<StudentWorkContext> {
-  const enrollments = await loadStudentScopedEnrollments(studentId);
+  return cachedAsync(`student-workspace:${studentId}`, 20_000, async () => {
+    const enrollments = await loadStudentScopedEnrollments(studentId);
   if (enrollments.length === 0) {
     return { enrollments: [], items: [] };
   }
@@ -389,4 +393,5 @@ export async function loadStudentWorkContext(
   );
 
   return { enrollments, items };
+  });
 }
